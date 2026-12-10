@@ -1,0 +1,6 @@
+# contient les mots de passe (base de données, SMTP)
+config.php
+
+.DS_Store
+.vscode/
+.idea/

@@ -1,0 +1,123 @@
+# Financity 💸 (version PHP)
+
+Financity est un site de gestion de budget pensé pour les étudiants : bourse, job, loyer, abonnements, investissements, imprévus.
+Cette version reprend le design de la [version GitHub Pages](https://akanjiro.github.io) et passe les données côté serveur, en **PHP + MySQL**, avec des comptes utilisateurs.
+
+Projet PHP de Développement Web, L2 Informatique (2026/2027).
+
+## Installation
+
+Il faut PHP 8 (avec l'extension `mysqli`) et MySQL ou MariaDB : MAMP sur Mac, XAMPP sur Windows.
+
+1. Cloner le dépôt dans le dossier `htdocs` du serveur :
+   ```
+   git clone https://github.com/Akanjiro/financity-php.git
+   ```
+2. Copier `config.example.php` en `config.php` et le remplir :
+
+   | | MAMP (Mac) | XAMPP (Windows) |
+   |---|---|---|
+   | `DB_HOST` | `localhost` (socket MAMP) | `localhost` |
+   | `DB_PORT` | ignoré avec `localhost` | `3306` |
+   | `DB_USER` / `DB_PASS` | `root` / `root` | `root` / (vide) |
+
+3. Démarrer le serveur, puis ouvrir `http://localhost:8888/financity-php/install.php` (MAMP) ou `http://localhost/financity-php/install.php` (XAMPP).
+4. Créer le compte administrateur. `install.php` crée la base, les 7 tables, les catégories et les étiquettes. Une fois l'admin créé, la page se bloque.
+
+`install.php` sait gérer une base qui contient déjà une ancienne version de Financity : les tables qui n'ont pas la bonne structure sont renommées en `ancien_...` (rien n'est effacé), et les données de l'ancien site (base `financity`) peuvent être reprises dans le compte admin.
+
+## Fonctionnalités
+
+Le site garde tout ce que faisait la version GitHub Pages, avec le même design « liquid glass » :
+
+- Vue par jour, mois ou année : solde, revenus, dépenses, argent investi, comparaison avec la période précédente
+- Graphique d'évolution, répartition par catégorie, recherche et filtres (catégories et étiquettes)
+- Fenêtre d'ajout / modification d'une opération, avec étiquettes ; raccourcis clavier ← → , N et Échap
+- Opérations mensuelles enregistrées une seule fois, bouton « Arrêter » qui garde l'historique
+- Reste à vivre jusqu'à la prochaine bourse, été sans bourse, objectifs d'épargne, simulateur d'investissement, coût en temps
+- Masquer une opération, mode discret, thème clair ou sombre, loupe en verre (`loupe.js`)
+- Export / import JSON
+- Comptes : inscription (avec mail de bienvenue), connexion, suppression du compte (avec mail)
+- Administration réservée aux comptes `admin`
+
+## Comment les données circulent
+
+1. `index.php` lit les données de l'utilisateur connecté dans MySQL et les écrit dans la page (`window.FINANCITY`).
+2. Le JavaScript de `assets/js/` affiche tout, sans rechargement.
+3. À chaque modification, `donnees.js` compare avec ce qui est déjà en base et envoie seulement les différences à `api.php` (tout de suite si on ferme l'onglet).
+4. `api.php` fait un `INSERT`, un `UPDATE` ou un `DELETE` par élément, toujours avec `WHERE user_id = ?`.
+
+## Correspondance avec le sujet
+
+| Exigence | Où dans le code |
+|---|---|
+| Gestionnaire de données MySQL (ajout, modification, suppression) | `api.php`, `includes/data.php`, `includes/db.php` |
+| Créer et supprimer un compte | `inscription.php`, `compte.php` |
+| Cookies utiles (ajout, modification, suppression) | boutons du tableau de bord (`assets/js/evenements.js`), `preferences.php`, `connexion.php`, « Mes cookies » dans `compte.php` |
+| Relation many to many | table `transaction_tag` : une opération a plusieurs étiquettes, une étiquette est sur plusieurs opérations |
+| Vue principale | `index.php` |
+| Administration protégée, CRUD sur 3 tables | `admin/` : utilisateurs, catégories, étiquettes. Chaque page appelle `require_admin()` |
+| Mail automatique via SMTP | `includes/mail.php` (protocole SMTP écrit à la main avec `fsockopen`) |
+| Déployable depuis le dépôt | `install.php` + `config.example.php` |
+
+### Les cookies
+
+| Cookie | Rôle | Ajout / modification | Suppression |
+|---|---|---|---|
+| `fin_theme` | thème clair ou sombre (lu par PHP pour afficher la page directement dans le bon thème) | bouton ☀️ / 🌙 | « Mes cookies » |
+| `fin_discret` | mode discret | bouton 👁️ | « Mes cookies » |
+| `fin_vue` | dernière vue choisie (jour, mois, année), reprise à la prochaine visite | sélecteur Jour / Mois / Année | « Mes cookies » |
+| `fin_email` | email pré-rempli à la connexion | case « Se souvenir de mon email » | case décochée, ou « Mes cookies » |
+
+## Base de données
+
+```
+users (id, username, email, password_hash, role, created_at)
+categories (id, slug, name, emoji, color, type, position)
+transactions (id, user_id → users, uid, category_id → categories, label, amount, date, recurring, end_date, hidden, created_at)
+tags (id, name, color)
+transaction_tag (transaction_id → transactions, tag_id → tags)   ← many to many
+goals (id, user_id → users, uid, emoji, name, target, saved, monthly)
+settings (user_id → users, name, value)
+login_attempts (id, email, ip, attempted_at)   ← limite d'essais de connexion
+```
+
+Supprimer un utilisateur supprime ses opérations, objectifs et réglages (`ON DELETE CASCADE`). Une catégorie utilisée ne peut pas être supprimée (`ON DELETE RESTRICT`).
+
+## Sécurité
+
+- Requêtes préparées partout (`mysqli_prepare` + `mysqli_stmt_bind_param`) : pas d'injection SQL
+- Mots de passe hachés avec `password_hash` / `password_verify`
+- Tout texte affiché passe par `htmlspecialchars` (fonction `e()`) : pas d'injection de HTML / JS
+- Jeton CSRF sur tous les formulaires et sur `api.php` (en-tête `X-CSRF-Token`)
+- Chaque requête sur une opération vérifie `user_id` : impossible de modifier celles d'un autre
+- `api.php` revérifie tout ce qu'envoie le navigateur (montant, date, catégorie, étiquettes)
+- Pages d'administration protégées par le rôle, relu en base à chaque page
+- 5 essais de connexion ratés pour un email (ou 20 pour une adresse IP) en 15 minutes = blocage 15 minutes
+- En-têtes `X-Frame-Options`, `X-Content-Type-Options` et `Referrer-Policy` sur toutes les pages
+- Noms de catégories et d'étiquettes échappés aussi dans le JavaScript, et refusés s'ils contiennent `< > "`
+- Fichier importé (sauvegarde JSON) revérifié ligne par ligne avant d'être utilisé
+- `config.php` (mots de passe) n'est pas envoyé sur Git
+
+## Contraintes respectées
+
+PHP procédural (mysqli sans objet), pas de POO, pas de npm, pas de moteur de templates, pas de librairie JavaScript (tous les fichiers de `assets/js/` sont écrits à la main), CSS fait maison.
+
+## Organisation
+
+```
+index.php              point d'entrée (accueil visiteur ou tableau de bord)
+install.php            création de la base et du premier admin
+api.php                enregistrement des modifications (INSERT / UPDATE / DELETE)
+config.example.php     modèle de configuration
+inscription.php  connexion.php  deconnexion.php  compte.php  preferences.php
+admin/                 index, utilisateurs, catégories, étiquettes
+includes/              db, fonctions, auth, données, mail, haut et bas de page
+assets/css/            style.css (design du site) + php.css (pages PHP)
+assets/js/             tableau de bord, chargé dans cet ordre :
+                         donnees.js (données + envoi à api.php), graphiques.js,
+                         affichage.js, etudiant.js, evenements.js
+                       + loupe.js (bulle de verre) ; app.js pour les autres pages
+```
+
+Réalisé avec l'aide d'une IA (LLM) pour générer et corriger une partie du code.

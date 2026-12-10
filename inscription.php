@@ -1,0 +1,91 @@
+<?php
+/* =========================================================
+   Financity — inscription.php
+   Création d'un compte + mail de bienvenue automatique.
+   ========================================================= */
+
+require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/includes/mail.php';
+
+if (current_user()) {
+    redirect('index.php');
+}
+
+$errors = [];
+$form = ['username' => '', 'email' => ''];
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    csrf_check();
+    $form['username'] = trim($_POST['username'] ?? '');
+    $form['email'] = trim($_POST['email'] ?? '');
+    $password = $_POST['password'] ?? '';
+    $confirm = $_POST['confirm'] ?? '';
+
+    if (!preg_match('/^[A-Za-z0-9_]{3,30}$/', $form['username'])) {
+        $errors[] = "Nom d'utilisateur : 3 à 30 lettres, chiffres ou _.";
+    }
+    if (!filter_var($form['email'], FILTER_VALIDATE_EMAIL) || strlen($form['email']) > 190) {
+        $errors[] = 'Adresse email invalide.';
+    }
+    if (strlen($password) < 8) {
+        $errors[] = 'Mot de passe : 8 caractères minimum.';
+    }
+    if ($password !== $confirm) {
+        $errors[] = 'Les deux mots de passe ne sont pas identiques.';
+    }
+    if (!$errors && db_one('SELECT id FROM users WHERE username = ? OR email = ?', 'ss', [$form['username'], $form['email']])) {
+        $errors[] = "Ce nom d'utilisateur ou cet email est déjà utilisé.";
+    }
+
+    if (!$errors) {
+        // le mot de passe n'est jamais stocké en clair : seulement son "hash"
+        $created = db_try('INSERT INTO users (username, email, password_hash) VALUES (?, ?, ?)',
+            'sss', [$form['username'], $form['email'], password_hash($password, PASSWORD_DEFAULT)]);
+        if (!$created) {
+            $errors[] = "Ce nom d'utilisateur ou cet email est déjà utilisé.";
+        }
+    }
+    if (!$errors) {
+        login_user(db_last_id());
+        set_pref('fin_email', $form['email']);
+
+        if (mail_welcome($form)) {
+            flash('Bienvenue ! Un mail de confirmation t\'a été envoyé.');
+        } else {
+            flash('Bienvenue ! Ton compte est créé.');
+        }
+        redirect('index.php');
+    }
+}
+
+$page_title = 'Créer un compte';
+$here = 'inscription.php';
+require __DIR__ . '/includes/header.php';
+?>
+<section class="card glass form-card">
+  <h1>Créer un compte</h1>
+  <p class="muted">Gratuit, et tes données restent à toi.</p>
+
+  <?php foreach ($errors as $err): ?>
+    <div class="flash error"><?= e($err) ?></div>
+  <?php endforeach; ?>
+
+  <form method="post" class="form">
+    <?= csrf_field() ?>
+    <label>Nom d'utilisateur
+      <input type="text" name="username" value="<?= e($form['username']) ?>" required maxlength="30" autocomplete="username">
+    </label>
+    <label>Email
+      <input type="email" name="email" value="<?= e($form['email']) ?>" required autocomplete="email">
+    </label>
+    <label>Mot de passe (8 caractères minimum)
+      <input type="password" name="password" required minlength="8" autocomplete="new-password">
+    </label>
+    <label>Confirmer le mot de passe
+      <input type="password" name="confirm" required minlength="8" autocomplete="new-password">
+    </label>
+    <button class="btn primary">Créer mon compte</button>
+  </form>
+  <p class="muted center">Déjà inscrit ? <a href="connexion.php">Se connecter</a></p>
+</section>
+<?php require __DIR__ . '/includes/footer.php'; ?>

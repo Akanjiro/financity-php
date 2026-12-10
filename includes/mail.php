@@ -1,0 +1,131 @@
+<?php
+/* =========================================================
+   Financity — includes/mail.php
+   Envoi de mail automatique via SMTP, écrit à la main
+   (sans librairie) : on ouvre une connexion au serveur SMTP
+   et on lui envoie les commandes du protocole une par une.
+   EHLO -> STARTTLS -> AUTH LOGIN -> MAIL FROM -> RCPT TO -> DATA -> QUIT
+   ========================================================= */
+
+require_once __DIR__ . '/functions.php';
+
+// Lit la réponse du serveur (elle peut tenir sur plusieurs lignes)
+// et vérifie que le code (ex : 250) est celui attendu.
+function smtp_expect($socket, $code)
+{
+    $response = '';
+    while (($line = fgets($socket, 515)) !== false) {
+        $response .= $line;
+        if (stream_get_meta_data($socket)['timed_out']) {
+            break;
+        }
+        // "250-..." = il reste des lignes, "250 ..." = dernière ligne
+        if (strlen($line) < 4 || $line[3] === ' ') {
+            break;
+        }
+    }
+    if ((int) substr($response, 0, 3) !== $code) {
+        error_log('[Financity] SMTP : attendu ' . $code . ', reçu : ' . trim($response));
+        return false;
+    }
+    return true;
+}
+
+function smtp_command($socket, $command, $code)
+{
+    fwrite($socket, $command . "\r\n");
+    return smtp_expect($socket, $code);
+}
+
+/*
+  Envoie un mail texte. Renvoie true si le serveur l'a accepté.
+  En cas de problème, on renvoie false sans bloquer le site.
+*/
+function send_mail($to, $subject, $body)
+{
+    if (SMTP_HOST === '') {
+        error_log('[Financity] Mail non envoyé (SMTP non configuré) à ' . $to . ' : ' . $subject);
+        return false;
+    }
+    if (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
+        return false;
+    }
+
+    $host = (SMTP_SECURE === 'ssl' ? 'ssl://' : '') . SMTP_HOST;
+    // 5 s maximum pour se connecter, puis 5 s maximum par réponse du serveur :
+    // si le SMTP répond mal, l'inscription n'attend pas une minute
+    $socket = @fsockopen($host, SMTP_PORT, $errno, $errstr, 5);
+    if (!$socket) {
+        error_log("[Financity] SMTP : connexion impossible ($errstr)");
+        return false;
+    }
+    stream_set_timeout($socket, 5);
+
+    $me = $_SERVER['SERVER_NAME'] ?? 'localhost';
+    $ok = smtp_expect($socket, 220) && smtp_command($socket, "EHLO $me", 250);
+
+    // passage en connexion chiffrée
+    if ($ok && SMTP_SECURE === 'tls') {
+        $ok = smtp_command($socket, 'STARTTLS', 220)
+            && stream_socket_enable_crypto($socket, true, STREAM_CRYPTO_METHOD_TLS_CLIENT)
+            && smtp_command($socket, "EHLO $me", 250);
+    }
+
+    // identification
+    if ($ok && SMTP_USER !== '') {
+        $ok = smtp_command($socket, 'AUTH LOGIN', 334)
+            && smtp_command($socket, base64_encode(SMTP_USER), 334)
+            && smtp_command($socket, base64_encode(SMTP_PASS), 235);
+    }
+
+    $ok = $ok
+        && smtp_command($socket, 'MAIL FROM:<' . MAIL_FROM . '>', 250)
+        && smtp_command($socket, 'RCPT TO:<' . $to . '>', 250)
+        && smtp_command($socket, 'DATA', 354);
+
+    if ($ok) {
+        // les accents dans le sujet et le nom doivent être encodés
+        $headers = [
+            'Date: ' . date('r'),
+            'From: =?UTF-8?B?' . base64_encode(MAIL_FROM_NAME) . '?= <' . MAIL_FROM . '>',
+            'To: <' . $to . '>',
+            'Subject: =?UTF-8?B?' . base64_encode($subject) . '?=',
+            'Message-ID: <' . bin2hex(random_bytes(8)) . '@' . $me . '>',
+            'MIME-Version: 1.0',
+            'Content-Type: text/plain; charset=UTF-8',
+            'Content-Transfer-Encoding: 8bit',
+        ];
+        // une ligne qui commence par "." doit être doublée (sinon le serveur croit à la fin du mail)
+        $body = str_replace(["\r\n", "\r"], "\n", $body);
+        $body = preg_replace('/^\./m', '..', $body);
+        $body = str_replace("\n", "\r\n", $body);
+
+        fwrite($socket, implode("\r\n", $headers) . "\r\n\r\n" . $body . "\r\n.\r\n");
+        $ok = smtp_expect($socket, 250);
+    }
+
+    fwrite($socket, "QUIT\r\n");
+    fclose($socket);
+    return $ok;
+}
+
+// ---------- Mails automatiques du site ----------
+
+function mail_welcome($user)
+{
+    $body = "Bonjour {$user['username']},\n\n"
+          . "Ton compte Financity est créé. Tu peux dès maintenant ajouter tes revenus, "
+          . "tes dépenses et tes opérations mensuelles (loyer, bourse, abonnements...).\n\n"
+          . "Bonne gestion !\n"
+          . "L'équipe Financity";
+    return send_mail($user['email'], 'Bienvenue sur Financity 💸', $body);
+}
+
+function mail_goodbye($user)
+{
+    $body = "Bonjour {$user['username']},\n\n"
+          . "Ton compte Financity et toutes tes opérations ont bien été supprimés.\n"
+          . "Si ce n'était pas toi, réponds à ce mail.\n\n"
+          . "L'équipe Financity";
+    return send_mail($user['email'], 'Ton compte Financity a été supprimé', $body);
+}
