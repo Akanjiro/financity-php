@@ -14,6 +14,12 @@ if (!file_exists(__DIR__ . '/../config.php')) {
 }
 require_once __DIR__ . '/../config.php';
 
+// En ligne (DEBUG à false) : aucune erreur PHP n'est affichée au visiteur
+// (elle pourrait montrer des chemins ou des requêtes), elles vont dans les logs.
+ini_set('display_errors', (defined('DEBUG') && DEBUG) ? '1' : '0');
+ini_set('log_errors', '1');
+error_reporting(E_ALL);
+
 // on gère les erreurs nous-mêmes (valeurs de retour) au lieu des exceptions
 mysqli_report(MYSQLI_REPORT_OFF);
 

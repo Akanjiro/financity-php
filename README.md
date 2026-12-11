@@ -26,6 +26,20 @@ Il faut PHP 8 (avec l'extension `mysqli`) et MySQL ou MariaDB : MAMP sur Mac, XA
 
 `install.php` sait gérer une base qui contient déjà une ancienne version de Financity : les tables qui n'ont pas la bonne structure sont renommées en `ancien_...` (rien n'est effacé), et les données de l'ancien site (base `financity`) peuvent être reprises dans le compte admin.
 
+### Mise en ligne (ex. AlwaysData, offre gratuite)
+
+1. Dans le panneau de l'hébergeur : créer une base MySQL (ex. `compte_financity`) et noter l'hôte (`mysql-compte.alwaysdata.net`).
+2. En SSH : `git clone https://github.com/Akanjiro/financity-php.git` dans le dossier du site, puis `cp config.example.php config.php` et le remplir (`DEBUG` à `false`, `SITE_URL` en `https://...`).
+3. Ouvrir `https://.../install.php`, créer l'admin, puis bloquer `install.php` sur le serveur : `echo '<Files "install.php">Require all denied</Files>' > .htaccess` (le fichier reste dans Git, donc `git pull` marche toujours).
+4. Activer « Forcer HTTPS » dans les réglages du site.
+5. Mises à jour : `git pull` dans le dossier du site.
+
+### Prêt pour de vrais utilisateurs
+
+- RGPD : page `confidentialite.php` (mentions légales, données gardées, cookies, droits), case à cocher obligatoire à l'inscription, `export.php` (« Télécharger mes données » dans Mon compte), suppression du compte.
+- Sécurité : requêtes préparées, CSRF sur tous les formulaires, mots de passe hashés, limite d'essais de connexion et de mails « mot de passe oublié », session `httponly`, en-têtes de sécurité (+ HSTS en HTTPS), erreurs PHP masquées quand `DEBUG` est à `false`.
+- Mails : n'importe quel SMTP. En ligne, Brevo est conseillé (exemple dans `config.example.php`).
+
 ## Fonctionnalités
 
 Le site garde tout ce que faisait la version GitHub Pages, avec le même design « liquid glass » :
@@ -110,6 +124,8 @@ PHP procédural (mysqli sans objet), pas de POO, pas de npm, pas de moteur de te
 ```
 index.php              point d'entrée (accueil visiteur ou tableau de bord)
 install.php            création de la base et du premier admin
+confidentialite.php    mentions légales et politique de confidentialité (RGPD)
+export.php             téléchargement de toutes ses données (RGPD)
 api.php                enregistrement des modifications (INSERT / UPDATE / DELETE)
 config.example.php     modèle de configuration
 inscription.php  connexion.php  deconnexion.php  compte.php  preferences.php

@@ -16,6 +16,10 @@ if (!headers_sent()) {
     header('X-Frame-Options: DENY');
     header('X-Content-Type-Options: nosniff');
     header('Referrer-Policy: same-origin');
+    // en HTTPS : le navigateur refusera ensuite de revenir en HTTP (pendant 6 mois)
+    if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
+        header('Strict-Transport-Security: max-age=15552000');
+    }
 }
 
 // ---------- Session ----------

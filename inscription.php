@@ -25,6 +25,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         check_username($form['username']),
         check_email($form['email']),
         check_new_password($password, $confirm),
+        empty($_POST['rgpd']) ? 'Tu dois accepter la politique de confidentialité pour créer un compte.' : '',
     ]));
     if (!$errors && db_one('SELECT id FROM users WHERE username = ? OR email = ?', 'ss', [$form['username'], $form['email']])) {
         $errors[] = "Ce nom d'utilisateur ou cet email est déjà utilisé.";
@@ -76,6 +77,10 @@ require __DIR__ . '/includes/header.php';
     </label>
     <label>Confirmer le mot de passe
       <input type="password" name="confirm" required minlength="8" autocomplete="new-password">
+    </label>
+    <label class="check">
+      <input type="checkbox" name="rgpd" value="1" required>
+      <span>J'accepte la <a href="confidentialite.php" target="_blank">politique de confidentialité</a>.</span>
     </label>
     <button class="btn primary">Créer mon compte</button>
   </form>

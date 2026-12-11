@@ -31,7 +31,7 @@ a.pill-btn, a.chip { display: inline-flex; align-items: center; gap: 6px; }
 .form { display: flex; flex-direction: column; gap: 12px; }
 .form.row { flex-direction: row; flex-wrap: wrap; }
 .form.row input { flex: 1; min-width: 200px; }
-.form label:not(.switch):not(.cat-btn):not(.chip) { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
+.form label:not(.switch):not(.cat-btn):not(.chip):not(.check) { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--muted); }
 .form input[type=text], .form input[type=email], .form input[type=password], .form input[type=date],
 .form input[type=number], .form select, .table select {
   width: 100%;
@@ -105,3 +105,14 @@ a.pill-btn, a.chip { display: inline-flex; align-items: center; gap: 6px; }
 .table td.actions > * { vertical-align: middle; margin-left: 6px; }
 .sub-title { font-size: 16px; font-weight: 600; margin: 22px 0 10px; }
 .gap-below { margin-bottom: 14px; }
+
+/* ---------- Case à cocher (inscription) et page Confidentialité ---------- */
+.form label.check { flex-direction: row; align-items: flex-start; gap: 10px; font-size: 13px; color: var(--muted); }
+.form label.check input { margin-top: 2px; accent-color: var(--blue); }
+.form label.check a, .legal a { color: var(--blue); font-weight: 600; }
+.footer a { color: var(--blue); }
+.legal { max-width: 760px; margin: 30px auto; transform: none; line-height: 1.6; }
+.legal h1 { font-size: 26px; letter-spacing: -.02em; }
+.legal h2 { font-size: 17px; margin: 22px 0 6px; }
+.legal ul { padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.legal p { margin: 6px 0; }

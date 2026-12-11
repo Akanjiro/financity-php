@@ -69,8 +69,8 @@ $discret = pref('fin_discret') === '1';
   <meta name="darkreader-lock">
   <meta name="color-scheme" content="dark light">
   <title>Financity — Gestion de budget étudiant</title>
-  <link rel="stylesheet" href="assets/css/style.css?v=14">
-  <link rel="stylesheet" href="assets/css/php.css?v=14">
+  <link rel="stylesheet" href="assets/css/style.css?v=15">
+  <link rel="stylesheet" href="assets/css/php.css?v=15">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%231c1c2e'/%3E%3Ccircle cx='11' cy='11' r='3.5' fill='%23ff9f0a'/%3E%3Crect x='6' y='25' width='5.5' height='9' rx='1.2' fill='%235e5ce6'/%3E%3Crect x='13.5' y='20' width='5.5' height='14' rx='1.2' fill='%236e7cf5'/%3E%3Crect x='21' y='15' width='5.5' height='19' rx='1.2' fill='%230a84ff'/%3E%3Crect x='28.5' y='9' width='5.5' height='25' rx='1.2' fill='%2330b0f0'/%3E%3C/svg%3E">
 </head>
 <body class="<?= $discret ? 'privacy' : '' ?>">
@@ -270,6 +270,7 @@ $discret = pref('fin_discret') === '1';
       <button class="link-btn" id="importBtn">Importer</button>
       <input type="file" id="importInput" accept=".json,application/json" hidden>
       <button class="link-btn danger" id="resetBtn">Tout effacer</button>
+      <a class="link-btn" href="confidentialite.php">Confidentialité</a>
       <form method="post" action="deconnexion.php" class="inline">
         <?= csrf_field() ?>
         <button class="link-btn">Se déconnecter</button>
@@ -374,11 +375,11 @@ $discret = pref('fin_discret') === '1';
   <!-- Données de l'utilisateur, lues dans MySQL par PHP -->
   <script>window.FINANCITY = <?= $json ?>;</script>
   <!-- JavaScript du tableau de bord (fait main, sans librairie), dans cet ordre -->
-  <script src="assets/js/donnees.js?v=14"></script>
-  <script src="assets/js/graphiques.js?v=14"></script>
-  <script src="assets/js/affichage.js?v=14"></script>
-  <script src="assets/js/etudiant.js?v=14"></script>
-  <script src="assets/js/evenements.js?v=14"></script>
-  <script src="assets/js/loupe.js?v=14"></script>
+  <script src="assets/js/donnees.js?v=15"></script>
+  <script src="assets/js/graphiques.js?v=15"></script>
+  <script src="assets/js/affichage.js?v=15"></script>
+  <script src="assets/js/etudiant.js?v=15"></script>
+  <script src="assets/js/evenements.js?v=15"></script>
+  <script src="assets/js/loupe.js?v=15"></script>
 </body>
 </html>

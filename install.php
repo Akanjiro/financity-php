@@ -27,9 +27,13 @@ if (!$server) {
     exit('Connexion à MySQL impossible : vérifie DB_HOST, DB_PORT, DB_USER et DB_PASS dans config.php. ('
         . e(mysqli_connect_error()) . ')');
 }
+// Chez un hébergeur (AlwaysData...), la base est créée depuis son panneau
+// et on n'a pas le droit de la créer en SQL : si on peut déjà l'ouvrir, on passe.
 // le nom de la base ne peut pas être un paramètre "?" : il est vérifié par la regex juste au-dessus
-if (!mysqli_query($server, 'CREATE DATABASE IF NOT EXISTS `' . DB_NAME . '` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci')) {
-    exit('Impossible de créer la base : ' . e(mysqli_error($server)));
+if (!@mysqli_select_db($server, DB_NAME)
+    && !mysqli_query($server, 'CREATE DATABASE IF NOT EXISTS `' . DB_NAME . '` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci')) {
+    exit('Impossible de créer la base "' . e(DB_NAME) . '" : crée-la depuis le panneau de ton hébergeur. ('
+        . e(mysqli_error($server)) . ')');
 }
 mysqli_close($server);
 

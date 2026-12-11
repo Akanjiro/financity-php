@@ -178,6 +178,12 @@ require __DIR__ . '/includes/header.php';
   </article>
 </section>
 
+<section class="card glass">
+  <div class="card-head"><h2>Mes données</h2></div>
+  <p class="muted gap-below">Télécharge tout ce que Financity garde sur toi (compte, opérations, étiquettes, objectifs, réglages) dans un fichier JSON.</p>
+  <a class="btn" href="export.php">Télécharger mes données</a>
+</section>
+
 <section class="card glass danger-zone">
   <div class="card-head"><h2>Supprimer mon compte</h2></div>
   <p class="muted">Toutes tes opérations seront supprimées définitivement. Un mail de confirmation te sera envoyé.</p>
