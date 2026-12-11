@@ -37,7 +37,7 @@ Le site garde tout ce que faisait la version GitHub Pages, avec le même design 
 - Reste à vivre jusqu'à la prochaine bourse, été sans bourse, objectifs d'épargne, simulateur d'investissement, coût en temps
 - Masquer une opération, mode discret, thème clair ou sombre, loupe en verre (`loupe.js`)
 - Export / import JSON
-- Comptes : inscription (avec mail de bienvenue), connexion, suppression du compte (avec mail)
+- Comptes : inscription (avec mail de bienvenue), connexion, modification du profil et du mot de passe, mot de passe oublié (lien par mail), suppression du compte (avec mail)
 - Administration réservée aux comptes `admin`
 
 ## Comment les données circulent
@@ -52,12 +52,12 @@ Le site garde tout ce que faisait la version GitHub Pages, avec le même design 
 | Exigence | Où dans le code |
 |---|---|
 | Gestionnaire de données MySQL (ajout, modification, suppression) | `api.php`, `includes/data.php`, `includes/db.php` |
-| Créer et supprimer un compte | `inscription.php`, `compte.php` |
+| Créer, modifier et supprimer un compte | `inscription.php`, `compte.php`, `mot-de-passe-oublie.php`, `reinitialiser.php` |
 | Cookies utiles (ajout, modification, suppression) | boutons du tableau de bord (`assets/js/evenements.js`), `preferences.php`, `connexion.php`, « Mes cookies » dans `compte.php` |
 | Relation many to many | table `transaction_tag` : une opération a plusieurs étiquettes, une étiquette est sur plusieurs opérations |
 | Vue principale | `index.php` |
 | Administration protégée, CRUD sur 3 tables | `admin/` : utilisateurs, catégories, étiquettes. Chaque page appelle `require_admin()` |
-| Mail automatique via SMTP | `includes/mail.php` (protocole SMTP écrit à la main avec `fsockopen`) |
+| Mail automatique via SMTP | `includes/mail.php` (protocole SMTP écrit à la main avec `fsockopen`) : bienvenue, lien « mot de passe oublié », mot de passe modifié, compte supprimé |
 | Déployable depuis le dépôt | `install.php` + `config.example.php` |
 
 ### Les cookies
@@ -79,6 +79,7 @@ tags (id, name, color)
 transaction_tag (transaction_id → transactions, tag_id → tags)   ← many to many
 goals (id, user_id → users, uid, emoji, name, target, saved, monthly)
 settings (user_id → users, name, value)
+password_resets (id, user_id → users, token_hash, expires_at)   ← liens « mot de passe oublié »
 login_attempts (id, email, ip, attempted_at)   ← limite d'essais de connexion
 ```
 
@@ -97,6 +98,7 @@ Supprimer un utilisateur supprime ses opérations, objectifs et réglages (`ON D
 - En-têtes `X-Frame-Options`, `X-Content-Type-Options` et `Referrer-Policy` sur toutes les pages
 - Noms de catégories et d'étiquettes échappés aussi dans le JavaScript, et refusés s'ils contiennent `< > "`
 - Fichier importé (sauvegarde JSON) revérifié ligne par ligne avant d'être utilisé
+- Mot de passe oublié : jeton aléatoire de 64 caractères, seule son empreinte SHA-256 est en base, valable 1 heure et une seule fois, 3 demandes par heure maximum, même message que le compte existe ou non
 - `config.php` (mots de passe) n'est pas envoyé sur Git
 
 ## Contraintes respectées
@@ -111,6 +113,7 @@ install.php            création de la base et du premier admin
 api.php                enregistrement des modifications (INSERT / UPDATE / DELETE)
 config.example.php     modèle de configuration
 inscription.php  connexion.php  deconnexion.php  compte.php  preferences.php
+mot-de-passe-oublie.php  reinitialiser.php   mot de passe oublié (lien par mail)
 admin/                 index, utilisateurs, catégories, étiquettes
 includes/              db, fonctions, auth, données, mail, haut et bas de page
 assets/css/            style.css (design du site) + php.css (pages PHP)

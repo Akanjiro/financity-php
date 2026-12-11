@@ -1,34 +1,84 @@
 <?php
 /* =========================================================
    Financity — compte.php
-   Mon compte : infos, gestion des cookies, suppression du compte.
+   Mon compte : modifier son profil et son mot de passe,
+   gérer ses cookies, supprimer son compte.
    ========================================================= */
 
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/mail.php';
 
 $user = require_login();
-$error = '';
 
-// ---------- Suppression du compte ----------
+$errors = ['profil' => [], 'mdp' => [], 'suppression' => []];
+$action = $_POST['action'] ?? '';
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $row = db_one('SELECT password_hash FROM users WHERE id = ?', 'i', [$user['id']]);
-    if (!password_verify($_POST['password'] ?? '', $row['password_hash'])) {
-        $error = 'Mot de passe incorrect : le compte n\'a pas été supprimé.';
-    } elseif ($user['role'] === 'admin' && db_one("SELECT COUNT(*) AS n FROM users WHERE role = 'admin'")['n'] <= 1) {
-        $error = 'Tu es le dernier administrateur : nomme un autre admin avant de supprimer ton compte.';
-    } else {
-        // ON DELETE CASCADE : ses opérations et leurs étiquettes partent avec lui
-        db_exec('DELETE FROM users WHERE id = ?', 'i', [$user['id']]);
-        mail_goodbye($user);
-        logout_user();
-        session_start();
-        delete_pref('fin_email');
-        flash('Ton compte et toutes tes données ont été supprimés.');
-        redirect('connexion.php');
+
+    // ---------- Modifier le profil (pseudo, email) ----------
+    if ($action === 'profil') {
+        $username = trim($_POST['username'] ?? '');
+        $email = trim($_POST['email'] ?? '');
+        $errors['profil'] = array_values(array_filter([check_username($username), check_email($email)]));
+        if (!$errors['profil'] && db_one('SELECT id FROM users WHERE (username = ? OR email = ?) AND id <> ?', 'ssi', [$username, $email, $user['id']])) {
+            $errors['profil'][] = "Ce nom d'utilisateur ou cet email est déjà utilisé.";
+        }
+        if (!$errors['profil']) {
+            if (!db_try('UPDATE users SET username = ?, email = ? WHERE id = ?', 'ssi', [$username, $email, $user['id']])) {
+                $errors['profil'][] = "Ce nom d'utilisateur ou cet email est déjà utilisé.";
+            } else {
+                // le cookie "se souvenir de mon email" suit le nouvel email
+                if (pref('fin_email') !== '' && pref('fin_email') === $user['email']) {
+                    set_pref('fin_email', $email);
+                }
+                flash('Profil enregistré.');
+                redirect('compte.php');
+            }
+        }
+    }
+
+    // ---------- Changer le mot de passe ----------
+    if ($action === 'mdp') {
+        $new = $_POST['new_password'] ?? '';
+        if (!password_verify($_POST['password'] ?? '', $row['password_hash'])) {
+            $errors['mdp'][] = 'Mot de passe actuel incorrect.';
+        } elseif ($msg = check_new_password($new, $_POST['confirm'] ?? '')) {
+            $errors['mdp'][] = $msg;
+        } else {
+            db_exec('UPDATE users SET password_hash = ? WHERE id = ?', 'si', [password_hash($new, PASSWORD_DEFAULT), $user['id']]);
+            db_exec('DELETE FROM password_resets WHERE user_id = ?', 'i', [$user['id']]); // anciens liens annulés
+            login_user($user['id']); // nouvel identifiant de session
+            mail_password_changed($user);
+            flash('Mot de passe modifié. Un mail de confirmation t\'a été envoyé.');
+            redirect('compte.php');
+        }
+    }
+
+    // ---------- Supprimer le compte ----------
+    if ($action === 'suppression') {
+        if (!password_verify($_POST['password'] ?? '', $row['password_hash'])) {
+            $errors['suppression'][] = 'Mot de passe incorrect : le compte n\'a pas été supprimé.';
+        } elseif ($user['role'] === 'admin' && db_one("SELECT COUNT(*) AS n FROM users WHERE role = 'admin'")['n'] <= 1) {
+            $errors['suppression'][] = 'Tu es le dernier administrateur : nomme un autre admin avant de supprimer ton compte.';
+        } else {
+            // ON DELETE CASCADE : ses opérations et leurs étiquettes partent avec lui
+            db_exec('DELETE FROM users WHERE id = ?', 'i', [$user['id']]);
+            mail_goodbye($user);
+            logout_user();
+            session_start();
+            delete_pref('fin_email');
+            flash('Ton compte et toutes tes données ont été supprimés.');
+            redirect('connexion.php');
+        }
     }
 }
+
+// valeurs affichées dans le formulaire de profil (celles tapées si erreur)
+$form = $action === 'profil'
+    ? ['username' => trim($_POST['username'] ?? ''), 'email' => trim($_POST['email'] ?? '')]
+    : ['username' => $user['username'], 'email' => $user['email']];
 
 $stats = db_one('SELECT COUNT(*) AS n, MIN(date) AS first FROM transactions WHERE user_id = ?', 'i', [$user['id']]);
 
@@ -43,11 +93,36 @@ require __DIR__ . '/includes/header.php';
 <section class="grid even">
   <article class="card glass">
     <div class="card-head"><h2>Profil</h2><?php if ($user['role'] === 'admin'): ?><span class="badge">Admin</span><?php endif; ?></div>
-    <dl class="info">
-      <dt>Nom d'utilisateur</dt><dd><?= e($user['username']) ?></dd>
-      <dt>Email</dt><dd><?= e($user['email']) ?></dd>
-      <dt>Opérations enregistrées</dt><dd><?= (int) $stats['n'] ?></dd>
-    </dl>
+    <p class="muted gap-below"><?= (int) $stats['n'] ?> opération(s) enregistrée(s)</p>
+    <?php foreach ($errors['profil'] as $err): ?><div class="flash error"><?= e($err) ?></div><?php endforeach; ?>
+    <form method="post" class="form">
+      <?= csrf_field() ?>
+      <input type="hidden" name="action" value="profil">
+      <label>Nom d'utilisateur
+        <input type="text" name="username" value="<?= e($form['username']) ?>" required maxlength="30" autocomplete="username">
+      </label>
+      <label>Email
+        <input type="email" name="email" value="<?= e($form['email']) ?>" required maxlength="190" autocomplete="email">
+      </label>
+      <button class="btn primary">Enregistrer le profil</button>
+    </form>
+
+    <h2 class="sub-title">Mot de passe</h2>
+    <?php foreach ($errors['mdp'] as $err): ?><div class="flash error"><?= e($err) ?></div><?php endforeach; ?>
+    <form method="post" class="form">
+      <?= csrf_field() ?>
+      <input type="hidden" name="action" value="mdp">
+      <label>Mot de passe actuel
+        <input type="password" name="password" required autocomplete="current-password">
+      </label>
+      <label>Nouveau mot de passe (8 caractères minimum)
+        <input type="password" name="new_password" required minlength="8" autocomplete="new-password">
+      </label>
+      <label>Confirmer le nouveau mot de passe
+        <input type="password" name="confirm" required minlength="8" autocomplete="new-password">
+      </label>
+      <button class="btn primary">Changer le mot de passe</button>
+    </form>
   </article>
 
   <!-- Gestion des cookies : voir, modifier, supprimer -->
@@ -106,9 +181,10 @@ require __DIR__ . '/includes/header.php';
 <section class="card glass danger-zone">
   <div class="card-head"><h2>Supprimer mon compte</h2></div>
   <p class="muted">Toutes tes opérations seront supprimées définitivement. Un mail de confirmation te sera envoyé.</p>
-  <?php if ($error): ?><div class="flash error"><?= e($error) ?></div><?php endif; ?>
+  <?php foreach ($errors['suppression'] as $err): ?><div class="flash error"><?= e($err) ?></div><?php endforeach; ?>
   <form method="post" class="form row" data-confirm="Supprimer définitivement ton compte et toutes tes données ?">
     <?= csrf_field() ?>
+    <input type="hidden" name="action" value="suppression">
     <input type="password" name="password" placeholder="Ton mot de passe" required autocomplete="current-password">
     <button class="btn danger">Supprimer mon compte</button>
   </form>

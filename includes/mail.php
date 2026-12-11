@@ -121,6 +121,28 @@ function mail_welcome($user)
     return send_mail($user['email'], 'Bienvenue sur Financity 💸', $body);
 }
 
+// Lien de réinitialisation du mot de passe (valable 1 heure, une seule fois)
+function mail_reset($user, $link)
+{
+    $body = "Bonjour {$user['username']},\n\n"
+          . "Tu as demandé à changer ton mot de passe Financity.\n"
+          . "Clique sur ce lien (valable 1 heure, une seule fois) :\n\n"
+          . $link . "\n\n"
+          . "Si ce n'était pas toi, ignore ce mail : ton mot de passe ne change pas.\n\n"
+          . "L'équipe Financity";
+    return send_mail($user['email'], 'Réinitialiser ton mot de passe Financity', $body);
+}
+
+// Prévient que le mot de passe vient de changer (si ce n'était pas lui, il le saura)
+function mail_password_changed($user)
+{
+    $body = "Bonjour {$user['username']},\n\n"
+          . "Le mot de passe de ton compte Financity vient d'être modifié.\n"
+          . "Si ce n'était pas toi, utilise « Mot de passe oublié » sur la page de connexion pour le changer tout de suite.\n\n"
+          . "L'équipe Financity";
+    return send_mail($user['email'], 'Ton mot de passe Financity a été modifié', $body);
+}
+
 function mail_goodbye($user)
 {
     $body = "Bonjour {$user['username']},\n\n"

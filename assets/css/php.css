@@ -103,3 +103,5 @@ a.pill-btn, a.chip { display: inline-flex; align-items: center; gap: 6px; }
 /* actions des tableaux d'administration */
 .table td.actions { display: table-cell; text-align: right; white-space: nowrap; }
 .table td.actions > * { vertical-align: middle; margin-left: 6px; }
+.sub-title { font-size: 16px; font-weight: 600; margin: 22px 0 10px; }
+.gap-below { margin-bottom: 14px; }

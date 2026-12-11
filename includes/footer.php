@@ -4,6 +4,6 @@
     <span>Financity — gestion de budget étudiant</span>
   </footer>
 
-  <script src="<?= $root ?>assets/js/app.js?v=13"></script>
+  <script src="<?= $root ?>assets/js/app.js?v=14"></script>
 </body>
 </html>

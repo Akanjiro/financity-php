@@ -21,18 +21,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $password = $_POST['password'] ?? '';
     $confirm = $_POST['confirm'] ?? '';
 
-    if (!preg_match('/^[A-Za-z0-9_]{3,30}$/', $form['username'])) {
-        $errors[] = "Nom d'utilisateur : 3 à 30 lettres, chiffres ou _.";
-    }
-    if (!filter_var($form['email'], FILTER_VALIDATE_EMAIL) || strlen($form['email']) > 190) {
-        $errors[] = 'Adresse email invalide.';
-    }
-    if (strlen($password) < 8) {
-        $errors[] = 'Mot de passe : 8 caractères minimum.';
-    }
-    if ($password !== $confirm) {
-        $errors[] = 'Les deux mots de passe ne sont pas identiques.';
-    }
+    $errors = array_values(array_filter([
+        check_username($form['username']),
+        check_email($form['email']),
+        check_new_password($password, $confirm),
+    ]));
     if (!$errors && db_one('SELECT id FROM users WHERE username = ? OR email = ?', 'ss', [$form['username'], $form['email']])) {
         $errors[] = "Ce nom d'utilisateur ou cet email est déjà utilisé.";
     }

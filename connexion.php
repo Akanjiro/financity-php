@@ -72,6 +72,7 @@ require __DIR__ . '/includes/header.php';
     </label>
     <button class="btn primary">Se connecter</button>
   </form>
+  <p class="muted center"><a href="mot-de-passe-oublie.php">Mot de passe oublié ?</a></p>
   <p class="muted center">Pas encore de compte ? <a href="inscription.php">Créer un compte</a></p>
 </section>
 <?php require __DIR__ . '/includes/footer.php'; ?>

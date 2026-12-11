@@ -27,6 +27,10 @@ define('SMTP_PASS', '');
 define('MAIL_FROM', 'no-reply@financity.local');
 define('MAIL_FROM_NAME', 'Financity');
 
+// Adresse du site, pour le lien "mot de passe oublié" envoyé par mail.
+// Laisse vide : elle est trouvée toute seule (ex : http://localhost:8888/financity-php/).
+define('SITE_URL', '');
+
 // ---------- Divers ----------
 // true pendant le développement pour voir les erreurs détaillées, false en ligne
 define('DEBUG', false);

@@ -114,6 +114,16 @@ $tables = [
         CONSTRAINT fk_fin_setting_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"],
 
+    // demandes "mot de passe oublié" : on garde seulement l'empreinte (hash) du jeton envoyé par mail
+    'password_resets' => ['id, user_id, token_hash, expires_at', "CREATE TABLE IF NOT EXISTS password_resets (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        user_id INT UNSIGNED NOT NULL,
+        token_hash CHAR(64) NOT NULL,
+        expires_at DATETIME NOT NULL,
+        UNIQUE KEY token (token_hash),
+        CONSTRAINT fk_fin_reset_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"],
+
     // essais de connexion ratés (limite contre les attaques par force brute)
     'login_attempts' => ['id, email, ip, attempted_at', "CREATE TABLE IF NOT EXISTS login_attempts (
         id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,

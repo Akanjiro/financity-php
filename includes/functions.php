@@ -139,7 +139,7 @@ function delete_pref($name)
 // Adresse de retour après une action : seulement une page du site (pas de redirection vers l'extérieur)
 function safe_return($url, $default = 'index.php')
 {
-    if (is_string($url) && preg_match('#^(admin/)?[a-z_]+\.php(\?[A-Za-z0-9_=&%.+\-]*)?$#', $url)) {
+    if (is_string($url) && preg_match('#^(admin/)?[a-z_-]+\.php(\?[A-Za-z0-9_=&%.+\-]*)?$#', $url)) {
         return $url;
     }
     return $default;
@@ -167,6 +167,42 @@ function date_fr($date)
 {
     $t = strtotime($date);
     return date('j', $t) . ' ' . month_name((int) date('n', $t)) . ' ' . date('Y', $t);
+}
+
+// ---------- Vérifications des comptes ----------
+// Utilisées par l'inscription, « Mon compte » et la réinitialisation du mot de passe.
+function check_username($username)
+{
+    return preg_match('/^[A-Za-z0-9_]{3,30}$/', $username) ? '' : "Nom d'utilisateur : 3 à 30 lettres, chiffres ou _.";
+}
+
+function check_email($email)
+{
+    return filter_var($email, FILTER_VALIDATE_EMAIL) && strlen($email) <= 190 ? '' : 'Adresse email invalide.';
+}
+
+function check_new_password($password, $confirm)
+{
+    if (strlen($password) < 8) {
+        return 'Mot de passe : 8 caractères minimum.';
+    }
+    if ($password !== $confirm) {
+        return 'Les deux mots de passe ne sont pas identiques.';
+    }
+    return '';
+}
+
+// Adresse du site pour les liens envoyés par mail (ex : http://localhost:8888/financity-php/)
+// SITE_URL dans config.php si défini, sinon déduite de la page en cours.
+function site_url()
+{
+    if (defined('SITE_URL') && SITE_URL !== '') {
+        return rtrim(SITE_URL, '/') . '/';
+    }
+    $scheme = !empty($_SERVER['HTTPS']) ? 'https' : 'http';
+    $host = preg_replace('/[^A-Za-z0-9.:\-\[\]]/', '', $_SERVER['HTTP_HOST'] ?? 'localhost');
+    $dir = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
+    return $scheme . '://' . $host . $dir . '/';
 }
 
 // ---------- Catégories et étiquettes ----------
