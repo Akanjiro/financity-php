@@ -206,6 +206,7 @@ function site_url()
     $scheme = !empty($_SERVER['HTTPS']) ? 'https' : 'http';
     $host = preg_replace('/[^A-Za-z0-9.:\-\[\]]/', '', $_SERVER['HTTP_HOST'] ?? 'localhost');
     $dir = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
+    $dir = preg_replace('#/admin$#', '', $dir); // depuis une page d'admin : racine du site
     return $scheme . '://' . $host . $dir . '/';
 }
 
@@ -218,4 +219,31 @@ function get_categories()
 function get_tags()
 {
     return db_all('SELECT * FROM tags ORDER BY name');
+}
+
+// ---------- Tables ajoutées par une mise à jour ----------
+// Vrai si la table existe (install.php relancé après la mise à jour)
+function table_ready($name)
+{
+    static $ready = [];
+    if (!isset($ready[$name])) {
+        $ready[$name] = (bool) db_one('SELECT 1 AS ok FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?', 's', [$name]);
+    }
+    return $ready[$name];
+}
+
+// Arrête la page avec un message clair si la table manque encore
+function require_table($name)
+{
+    if (!table_ready($name)) {
+        http_response_code(503);
+        exit('Cette page a besoin d\'une mise à jour de la base de données : un administrateur doit relancer install.php.');
+    }
+}
+
+// Étoiles pleines / vides : 4 -> ★★★★☆
+function stars($rating)
+{
+    $rating = max(0, min(5, (int) round($rating)));
+    return str_repeat('★', $rating) . str_repeat('☆', 5 - $rating);
 }

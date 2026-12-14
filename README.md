@@ -52,6 +52,9 @@ Le site garde tout ce que faisait la version GitHub Pages, avec le même design 
 - Masquer une opération, mode discret, thème clair ou sombre, loupe en verre (`loupe.js`)
 - Export / import JSON
 - Comptes : inscription (avec mail de bienvenue), connexion, modification du profil et du mot de passe, mot de passe oublié (lien par mail), suppression du compte (avec mail)
+- **Import de relevé bancaire** (`importer.php`) : CSV de n'importe quelle banque, OFX et QIF. Le séparateur, la ligne d'en-tête, les colonnes (date, libellé, montant ou débit / crédit), le format des dates et la virgule décimale sont devinés ; l'utilisateur corrige chaque choix avec des listes déroulantes et voit l'aperçu se mettre à jour. Les réglages sont mémorisés par utilisateur et par type de fichier. Doublons évités (identifiant d'import unique, même jour + même montant, opérations « Chaque mois »). Catégorie devinée (libellé déjà connu, sinon mots-clés)
+- **Donner son avis** (`avis.php`) : note sur 5 étoiles et commentaire, un avis par personne (modifiable), moyenne, nombre de votes, répartition et liste des avis
+- **Weather report** (`weather-report.php`) : les membres signalent un problème et suivent son état ; l'admin le gère dans `admin/weather-report.php` (statut, réponse envoyée par mail, export texte)
 - Administration réservée aux comptes `admin`
 
 ## Comment les données circulent
@@ -70,8 +73,8 @@ Le site garde tout ce que faisait la version GitHub Pages, avec le même design 
 | Cookies utiles (ajout, modification, suppression) | boutons du tableau de bord (`assets/js/evenements.js`), `preferences.php`, `connexion.php`, « Mes cookies » dans `compte.php` |
 | Relation many to many | table `transaction_tag` : une opération a plusieurs étiquettes, une étiquette est sur plusieurs opérations |
 | Vue principale | `index.php` |
-| Administration protégée, CRUD sur 3 tables | `admin/` : utilisateurs, catégories, étiquettes. Chaque page appelle `require_admin()` |
-| Mail automatique via SMTP | `includes/mail.php` (protocole SMTP écrit à la main avec `fsockopen`) : bienvenue, lien « mot de passe oublié », mot de passe modifié, compte supprimé |
+| Administration protégée, CRUD sur 3 tables | `admin/` : utilisateurs, catégories, étiquettes, signalements (Weather report). Chaque page appelle `require_admin()` |
+| Mail automatique via SMTP | `includes/mail.php` (protocole SMTP écrit à la main avec `fsockopen`) : bienvenue, lien « mot de passe oublié », mot de passe modifié, compte supprimé, nouveau signalement (à l'admin), réponse à un signalement (au membre) |
 | Déployable depuis le dépôt | `install.php` + `config.example.php` |
 
 ### Les cookies
@@ -95,7 +98,12 @@ goals (id, user_id → users, uid, emoji, name, target, saved, monthly)
 settings (user_id → users, name, value)
 password_resets (id, user_id → users, token_hash, expires_at)   ← liens « mot de passe oublié »
 login_attempts (id, email, ip, attempted_at)   ← limite d'essais de connexion
+import_formats (user_id → users, signature, settings, updated_at)   ← réglages d'import mémorisés
+reviews (id, user_id → users UNIQUE, rating, comment, created_at, updated_at)   ← un avis par personne
+reports (id, user_id → users, kind, page, title, description, user_agent, status, admin_reply, created_at, updated_at)   ← Weather report
 ```
+
+Après une mise à jour qui ajoute des tables, relancer `install.php` : il crée seulement les tables manquantes (rien n'est effacé).
 
 Supprimer un utilisateur supprime ses opérations, objectifs et réglages (`ON DELETE CASCADE`). Une catégorie utilisée ne peut pas être supprimée (`ON DELETE RESTRICT`).
 
@@ -112,6 +120,8 @@ Supprimer un utilisateur supprime ses opérations, objectifs et réglages (`ON D
 - En-têtes `X-Frame-Options`, `X-Content-Type-Options` et `Referrer-Policy` sur toutes les pages
 - Noms de catégories et d'étiquettes échappés aussi dans le JavaScript, et refusés s'ils contiennent `< > "`
 - Fichier importé (sauvegarde JSON) revérifié ligne par ligne avant d'être utilisé
+- Relevé bancaire : 2 Mo et 3000 opérations maximum, extension et contenu vérifiés, fichier jamais enregistré sur le serveur (seulement lu), réglages renvoyés par le formulaire revérifiés
+- Avis et signalements : un seul avis par compte (clé unique), 10 signalements par jour maximum, suppression limitée à ses propres avis / signalements (sauf admin)
 - Mot de passe oublié : jeton aléatoire de 64 caractères, seule son empreinte SHA-256 est en base, valable 1 heure et une seule fois, 3 demandes par heure maximum, même message que le compte existe ou non
 - `config.php` (mots de passe) n'est pas envoyé sur Git
 
@@ -130,8 +140,12 @@ api.php                enregistrement des modifications (INSERT / UPDATE / DELET
 config.example.php     modèle de configuration
 inscription.php  connexion.php  deconnexion.php  compte.php  preferences.php
 mot-de-passe-oublie.php  reinitialiser.php   mot de passe oublié (lien par mail)
-admin/                 index, utilisateurs, catégories, étiquettes
-includes/              db, fonctions, auth, données, mail, haut et bas de page
+importer.php           import de relevé bancaire (CSV, OFX, QIF) avec aperçu
+avis.php               donner son avis (étoiles + commentaire)
+weather-report.php     signaler un problème et suivre son état
+admin/                 index, utilisateurs, catégories, étiquettes, weather-report
+includes/              db, fonctions, auth, données, mail, import (lecture des relevés),
+                       reports (listes du Weather report), haut et bas de page
 assets/css/            style.css (design du site) + php.css (pages PHP)
 assets/js/             tableau de bord, chargé dans cet ordre :
                          donnees.js (données + envoi à api.php), graphiques.js,

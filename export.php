@@ -35,6 +35,15 @@ $export = [
     'objectifs' => $data['goals'],
     'reglages' => $data['settings'],
 ];
+if (table_ready('reviews')) {
+    $export['avis'] = db_one('SELECT rating AS note, comment AS commentaire, created_at AS publie_le, updated_at AS modifie_le
+                              FROM reviews WHERE user_id = ?', 'i', [$user['id']]);
+}
+if (table_ready('reports')) {
+    $export['signalements'] = db_all('SELECT id, kind AS type, page, title AS titre, description, user_agent AS navigateur,
+                                             status AS statut, admin_reply AS reponse, created_at AS envoye_le
+                                      FROM reports WHERE user_id = ? ORDER BY id', 'i', [$user['id']]);
+}
 
 header('Content-Type: application/json; charset=utf-8');
 header('Content-Disposition: attachment; filename="financity-' . $user['username'] . '-' . date('Y-m-d') . '.json"');

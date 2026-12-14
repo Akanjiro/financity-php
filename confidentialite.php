@@ -30,10 +30,12 @@ require __DIR__ . '/includes/header.php';
   <h2>Quelles données sont gardées ?</h2>
   <ul>
     <li><b>Ton compte</b> : nom d'utilisateur, email, date d'inscription. Ton mot de passe n'est jamais stocké en clair, seulement une empreinte (hash) impossible à inverser.</li>
-    <li><b>Ce que tu saisis</b> : opérations (montant, libellé, catégorie, date, étiquettes), objectifs d'épargne et réglages.</li>
+    <li><b>Ce que tu saisis</b> : opérations (montant, libellé, catégorie, date, étiquettes), objectifs d'épargne et réglages. Si tu importes un relevé bancaire, seules les opérations (date, libellé, montant) sont gardées, pas le fichier ; les réglages de lecture du fichier (colonnes, format des dates) sont mémorisés pour la prochaine fois.</li>
+    <li><b>Avis</b> : ta note et ton commentaire sont <b>visibles par tous</b> avec ton nom d'utilisateur. Tu peux les modifier ou les supprimer quand tu veux.</li>
+    <li><b>Weather report</b> : tes signalements, avec le nom de ton navigateur et de ton appareil (pour reproduire le problème). Seuls toi et l'administrateur les voient.</li>
     <li><b>Sécurité</b> : en cas d'erreur de connexion, l'email tapé et l'adresse IP sont gardés 24 heures au plus, pour bloquer les attaques. Les liens « mot de passe oublié » expirent après 1 heure.</li>
   </ul>
-  <p>Financity n'est pas relié à ta banque : il ne connaît que ce que tu y tapes.</p>
+  <p>Financity n'est pas relié à ta banque : il ne connaît que ce que tu y tapes ou importes toi-même.</p>
 
   <h2>Pourquoi ?</h2>
   <p>Uniquement pour faire marcher le service que tu demandes : afficher ton budget et t'envoyer les mails liés à ton compte

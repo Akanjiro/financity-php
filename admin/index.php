@@ -15,6 +15,13 @@ $stats = [
     ['💸', 'Opérations', db_one('SELECT COUNT(*) AS n FROM transactions')['n'], null],
     ['🎯', 'Objectifs', db_one('SELECT COUNT(*) AS n FROM goals')['n'], null],
 ];
+// tables ajoutées par la mise à jour (si install.php a été relancé)
+if (table_ready('reports')) {
+    $stats[] = ['🌦️', 'Weather report à traiter', db_one("SELECT COUNT(*) AS n FROM reports WHERE status IN ('nouveau', 'en_cours')")['n'], 'weather-report.php'];
+}
+if (table_ready('reviews')) {
+    $stats[] = ['⭐', 'Avis', db_one('SELECT COUNT(*) AS n FROM reviews')['n'], '../avis.php'];
+}
 
 $root = '../';
 $page_title = 'Administration';

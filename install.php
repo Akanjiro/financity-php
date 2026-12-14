@@ -137,6 +137,45 @@ $tables = [
         INDEX idx_email (email, attempted_at),
         INDEX idx_ip (ip, attempted_at)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"],
+
+    // import de relevés : réglages mémorisés (colonnes, dates...) par type de fichier
+    'import_formats' => ['user_id, signature, settings', "CREATE TABLE IF NOT EXISTS import_formats (
+        user_id INT UNSIGNED NOT NULL,
+        signature CHAR(40) NOT NULL,
+        settings VARCHAR(2000) NOT NULL,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (user_id, signature),
+        CONSTRAINT fk_fin_import_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"],
+
+    // avis : UN avis par utilisateur (clé unique), note de 1 à 5
+    'reviews' => ['id, user_id, rating, comment', "CREATE TABLE IF NOT EXISTS reviews (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        user_id INT UNSIGNED NOT NULL,
+        rating TINYINT UNSIGNED NOT NULL,
+        comment VARCHAR(1000) NOT NULL DEFAULT '',
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY one_per_user (user_id),
+        CONSTRAINT fk_fin_review_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"],
+
+    // Weather report : problèmes signalés par les membres, gérés par l'admin
+    'reports' => ['id, user_id, kind, page, title, description, status, admin_reply', "CREATE TABLE IF NOT EXISTS reports (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        user_id INT UNSIGNED NOT NULL,
+        kind VARCHAR(20) NOT NULL,
+        page VARCHAR(20) NOT NULL,
+        title VARCHAR(120) NOT NULL,
+        description TEXT NOT NULL,
+        user_agent VARCHAR(255) NOT NULL DEFAULT '',
+        status ENUM('nouveau', 'en_cours', 'resolu', 'classe') NOT NULL DEFAULT 'nouveau',
+        admin_reply TEXT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        INDEX idx_status (status, created_at),
+        CONSTRAINT fk_fin_report_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"],
 ];
 
 function table_exists($name)
@@ -230,7 +269,7 @@ if (db_one("SELECT id FROM users WHERE role = 'admin' LIMIT 1")) {
     http_response_code(403);
     $msg = $renamed_as ? ' La structure de la base a été mise à jour (anciennes tables gardées sous le nom : '
         . e(implode(', ', $renamed_as)) . ').' : '';
-    exit('Financity est déjà installé.' . $msg . ' <a href="index.php">Aller sur le site</a>');
+    exit('Financity est déjà installé : la base est à jour (' . count($tables) . ' tables).' . $msg . ' <a href="index.php">Aller sur le site</a>');
 }
 
 /* ---------- 7) Données du site d'avant (version localStorage + api.php) ----------
@@ -328,7 +367,7 @@ require __DIR__ . '/includes/header.php';
 ?>
 <section class="sheet glass form-card">
   <h2>Installation de Financity</h2>
-  <p class="muted center">La base « <?= e(DB_NAME) ?> » et ses 7 tables sont prêtes. Crée maintenant le compte administrateur.</p>
+  <p class="muted center">La base « <?= e(DB_NAME) ?> » et ses <?= count($tables) ?> tables sont prêtes. Crée maintenant le compte administrateur.</p>
 
   <?php if ($renamed_as): ?>
     <div class="flash">Anciennes tables mises de côté (rien n'est effacé) : <?= e(implode(', ', $renamed_as)) ?>.</div>

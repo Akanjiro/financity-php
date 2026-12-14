@@ -32,6 +32,11 @@ if (!$user) {
         <a class="btn primary" href="inscription.php">Créer un compte</a>
         <a class="btn ghost" href="connexion.php">Se connecter</a>
       </div>
+      <?php $rating = table_ready('reviews') ? db_one('SELECT COUNT(*) AS n, AVG(rating) AS avg FROM reviews') : null; ?>
+      <?php if ($rating && $rating['n'] > 0): ?>
+        <a class="hero-rating" href="avis.php"><span class="stars"><?= stars($rating['avg']) ?></span>
+          <?= number_format((float) $rating['avg'], 1, ',', '') ?> / 5 · <?= (int) $rating['n'] ?> avis</a>
+      <?php endif; ?>
     </section>
     <section class="kpis">
       <article class="card glass" style="--d:0"><h2>📅 Jour, mois, année</h2><p class="muted">Solde, revenus, dépenses et argent investi, avec graphiques.</p></article>
@@ -69,8 +74,8 @@ $discret = pref('fin_discret') === '1';
   <meta name="darkreader-lock">
   <meta name="color-scheme" content="dark light">
   <title>Financity — Gestion de budget étudiant</title>
-  <link rel="stylesheet" href="assets/css/style.css?v=15">
-  <link rel="stylesheet" href="assets/css/php.css?v=15">
+  <link rel="stylesheet" href="assets/css/style.css?v=16">
+  <link rel="stylesheet" href="assets/css/php.css?v=16">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%231c1c2e'/%3E%3Ccircle cx='11' cy='11' r='3.5' fill='%23ff9f0a'/%3E%3Crect x='6' y='25' width='5.5' height='9' rx='1.2' fill='%235e5ce6'/%3E%3Crect x='13.5' y='20' width='5.5' height='14' rx='1.2' fill='%236e7cf5'/%3E%3Crect x='21' y='15' width='5.5' height='19' rx='1.2' fill='%230a84ff'/%3E%3Crect x='28.5' y='9' width='5.5' height='25' rx='1.2' fill='%2330b0f0'/%3E%3C/svg%3E">
 </head>
 <body class="<?= $discret ? 'privacy' : '' ?>">
@@ -214,6 +219,7 @@ $discret = pref('fin_discret') === '1';
       <article class="card glass" style="--d:6">
         <div class="card-head">
           <h2>Opérations</h2>
+          <a class="pill-btn small no-wrap" href="importer.php" title="Importer un relevé bancaire (CSV, OFX, QIF)" aria-label="Importer un relevé bancaire">📥<span class="hide-sm"> Relevé</span></a>
           <input type="search" id="search" placeholder="Rechercher…" aria-label="Rechercher une opération">
         </div>
         <div class="chips" id="filterChips"></div>
@@ -221,6 +227,7 @@ $discret = pref('fin_discret') === '1';
         <div class="empty" id="emptyState">
           <p>Aucune opération sur cette période.</p>
           <button class="pill-btn" id="demoBtn">Charger un exemple</button>
+          <a class="pill-btn" href="importer.php">📥 Importer un relevé</a>
         </div>
       </article>
 
@@ -270,6 +277,9 @@ $discret = pref('fin_discret') === '1';
       <button class="link-btn" id="importBtn">Importer</button>
       <input type="file" id="importInput" accept=".json,application/json" hidden>
       <button class="link-btn danger" id="resetBtn">Tout effacer</button>
+      <a class="link-btn" href="importer.php">Importer un relevé</a>
+      <a class="link-btn" href="avis.php">Donner son avis</a>
+      <a class="link-btn" href="weather-report.php">Weather report</a>
       <a class="link-btn" href="confidentialite.php">Confidentialité</a>
       <form method="post" action="deconnexion.php" class="inline">
         <?= csrf_field() ?>
@@ -375,11 +385,11 @@ $discret = pref('fin_discret') === '1';
   <!-- Données de l'utilisateur, lues dans MySQL par PHP -->
   <script>window.FINANCITY = <?= $json ?>;</script>
   <!-- JavaScript du tableau de bord (fait main, sans librairie), dans cet ordre -->
-  <script src="assets/js/donnees.js?v=15"></script>
-  <script src="assets/js/graphiques.js?v=15"></script>
-  <script src="assets/js/affichage.js?v=15"></script>
-  <script src="assets/js/etudiant.js?v=15"></script>
-  <script src="assets/js/evenements.js?v=15"></script>
-  <script src="assets/js/loupe.js?v=15"></script>
+  <script src="assets/js/donnees.js?v=16"></script>
+  <script src="assets/js/graphiques.js?v=16"></script>
+  <script src="assets/js/affichage.js?v=16"></script>
+  <script src="assets/js/etudiant.js?v=16"></script>
+  <script src="assets/js/evenements.js?v=16"></script>
+  <script src="assets/js/loupe.js?v=16"></script>
 </body>
 </html>

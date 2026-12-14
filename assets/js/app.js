@@ -35,3 +35,13 @@ document.querySelectorAll(".flash:not(.error)").forEach(el => {
     setTimeout(() => el.remove(), 500);
   }, 4000);
 });
+
+// Formulaires data-autosubmit (aperçu de l'import) : un réglage changé = aperçu mis à jour
+document.querySelectorAll("form[data-autosubmit]").forEach(form => {
+  form.addEventListener("change", e => {
+    if (e.target.matches("select, input[type=checkbox]:not([name=duplicates])")) {
+      form.classList.add("loading");
+      form.submit(); // sans bouton : le PHP comprend "actualiser l'aperçu"
+    }
+  });
+});

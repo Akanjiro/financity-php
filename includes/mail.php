@@ -151,3 +151,29 @@ function mail_goodbye($user)
           . "L'équipe Financity";
     return send_mail($user['email'], 'Ton compte Financity a été supprimé', $body);
 }
+
+// ---------- Weather report ----------
+
+// Nouveau signalement : prévient chaque administrateur
+function mail_report_new($id, $user, $report)
+{
+    $body = "Nouveau signalement #$id de {$user['username']} :\n\n"
+          . $report['title'] . "\n"
+          . str_repeat('-', 40) . "\n"
+          . $report['description'] . "\n\n"
+          . 'À gérer ici : ' . site_url() . "admin/weather-report.php\n";
+    foreach (db_all("SELECT email FROM users WHERE role = 'admin'") as $admin) {
+        send_mail($admin['email'], "⛈️ Weather report #$id : " . $report['title'], $body);
+    }
+}
+
+// L'admin a répondu ou changé le statut : prévient l'auteur du signalement
+function mail_report_update($report, $status_label)
+{
+    $body = "Bonjour {$report['username']},\n\n"
+          . "Ton signalement « {$report['title']} » est maintenant : $status_label.\n\n"
+          . ($report['admin_reply'] !== '' ? "Réponse de l'équipe :\n{$report['admin_reply']}\n\n" : '')
+          . 'Retrouve tous tes signalements ici : ' . site_url() . "weather-report.php\n\n"
+          . "Merci pour ton aide !\nL'équipe Financity";
+    return send_mail($report['email'], 'Weather report : ton signalement a été mis à jour', $body);
+}
