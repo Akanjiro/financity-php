@@ -7,6 +7,7 @@
    ========================================================= */
 
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/icons.php';
 
 require_admin();
 $errors = [];
@@ -98,7 +99,7 @@ require __DIR__ . '/../includes/header.php';
       <tr><th></th><th>Nom</th><th>Code</th><th>Type</th><th>Opérations</th><th></th></tr>
       <?php foreach ($categories as $c): ?>
         <tr>
-          <td><span class="tx-icon small" style="background:<?= e($c['color']) ?>33"><?= e($c['emoji']) ?></span></td>
+          <td><span class="tx-icon small" style="background:<?= e($c['color']) ?>33;color:<?= e($c['color']) ?>"><?= icon_svg($c['slug']) ?></span></td>
           <td><strong><?= e($c['name']) ?></strong></td>
           <td class="muted"><?= e($c['slug']) ?></td>
           <td><?= $c['type'] === 'income' ? 'Revenu' : 'Dépense' ?></td>
@@ -128,7 +129,9 @@ require __DIR__ . '/../includes/header.php';
       <label>Nom <input type="text" name="name" value="<?= e($form['name']) ?>" required maxlength="50"></label>
       <label>Code (unique) <input type="text" name="slug" value="<?= e($form['slug']) ?>" required pattern="[a-z0-9_]{2,30}"></label>
       <div class="fields">
-        <label>Emoji <input type="text" name="emoji" value="<?= e($form['emoji']) ?>" required maxlength="4"></label>
+        <label>Emoji (de secours, gardé dans l'export) <input type="text" name="emoji" value="<?= e($form['emoji']) ?>" required maxlength="4"></label>
+        <p class="muted small-text">Le site affiche une icône dessinée (pareille sur tous les navigateurs) choisie d'après le code :
+          <?= e(implode(', ', array_diff(array_keys(icon_paths()), ['cadenas', 'etiquette']))) ?>. Un autre code reçoit l'icône « étiquette ».</p>
         <label>Couleur <input type="color" name="color" value="<?= e($form['color']) ?>"></label>
         <label>Ordre <input type="number" name="position" value="<?= (int) $form['position'] ?>"></label>
       </div>

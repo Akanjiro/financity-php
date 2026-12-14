@@ -52,6 +52,11 @@
     // Objectifs et récurrents : appui long, puis on glisse de ligne en ligne (comme les opérations)
     { group: "#goalsList",   items: ".goal",  hold: 250, radius: 18,   padX: 4,  padY: 3, cards: true },
     { group: "#subsList",    items: ".sub",   hold: 250, radius: 16,   padX: 4,  padY: 3, cards: true },
+    // Dossier « Outils » de la barre du haut : on glisse d'une appli à l'autre, relâcher l'ouvre
+    { group: ".tools-grid",  items: ".tool-app", hold: 0, holdTouch: 150, radius: 20, padX: 4, padY: 4, cards: true },
+    // Weather report : le type de problème (Bug, Affichage...) et les filtres de l'admin
+    { group: ".kind-pick",   items: ".chip",  hold: 0, holdTouch: 200, radius: null, padX: 8, padY: 6, cards: true },
+    { group: ".report-filters", items: ".chip", hold: 0, holdTouch: 250, radius: null, padX: 8, padY: 6, touchAction: "pan-x" },
   ];
   const ZOOM = 1.10;        // léger grossissement au centre de la bulle
   const CANCEL_DIST = 60;   // relâcher à plus de 60 px de la zone = annuler

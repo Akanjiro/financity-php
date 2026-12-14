@@ -20,7 +20,11 @@
 // Les catégories et les étiquettes viennent de la base (gérées dans l'administration)
 const CATEGORIES = window.FINANCITY.categories;
 // Catégorie d'une opération ; si elle n'existe plus, on affiche "Autres" au lieu de planter
-const UNKNOWN_CAT = { name: "Autres", emoji: "📦", color: "#8e8e93", type: "expense" };
+const UNKNOWN_CAT = { name: "Autres", emoji: "📦", icon: "", color: "#8e8e93", type: "expense" };
+// Icône d'une catégorie : un dessin SVG fait par le PHP (includes/icons.php), le même sur tous les navigateurs.
+// Il vient du serveur (liste fixe), pas de l'utilisateur : on peut l'insérer tel quel.
+const catIcon = (c) => c.icon || escapeHTML(c.emoji);
+const LOCK_ICON = window.FINANCITY.lock || "🔒";
 const catOf = (key) => CATEGORIES[key] || CATEGORIES.autres || UNKNOWN_CAT;
 const TAGS = window.FINANCITY.tags; // [{ id, name, color }]
 

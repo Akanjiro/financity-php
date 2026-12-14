@@ -104,6 +104,8 @@ require __DIR__ . '/includes/header.php';
 
   <article class="card glass">
     <div class="card-head"><h2>Mes signalements</h2><span class="muted"><?= count($mine) ?></span></div>
+    <p class="muted who-sees">🔒 Seuls toi et l'équipe de Financity voient tes signalements.
+      <?php if (is_admin()): ?><a class="link" href="admin/weather-report.php">Voir ceux de tous les membres →</a><?php endif; ?></p>
     <?php if (!$mine): ?>
       <p class="muted">Ciel dégagé : aucun signalement pour l'instant ☀️</p>
     <?php endif; ?>

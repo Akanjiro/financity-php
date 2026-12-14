@@ -15,6 +15,7 @@ if (!file_exists(__DIR__ . '/config.php')) {
 
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/data.php';
+require_once __DIR__ . '/includes/tools.php';
 
 $user = current_user();
 
@@ -57,6 +58,7 @@ $vues = ['jour' => 'day', 'mois' => 'month', 'annee' => 'year'];
 $data = get_user_data($user['id']);
 $data['categories'] = categories_for_js();
 $data['tags'] = tags_for_js();
+$data['lock'] = icon_svg('cadenas'); // icône des opérations masquées
 $data['view'] = $vues[pref('fin_vue')];
 $data['csrf'] = csrf_token();
 $json = json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE);
@@ -74,8 +76,8 @@ $discret = pref('fin_discret') === '1';
   <meta name="darkreader-lock">
   <meta name="color-scheme" content="dark light">
   <title>Financity — Gestion de budget étudiant</title>
-  <link rel="stylesheet" href="assets/css/style.css?v=16">
-  <link rel="stylesheet" href="assets/css/php.css?v=16">
+  <link rel="stylesheet" href="assets/css/style.css?v=18">
+  <link rel="stylesheet" href="assets/css/php.css?v=18">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%231c1c2e'/%3E%3Ccircle cx='11' cy='11' r='3.5' fill='%23ff9f0a'/%3E%3Crect x='6' y='25' width='5.5' height='9' rx='1.2' fill='%235e5ce6'/%3E%3Crect x='13.5' y='20' width='5.5' height='14' rx='1.2' fill='%236e7cf5'/%3E%3Crect x='21' y='15' width='5.5' height='19' rx='1.2' fill='%230a84ff'/%3E%3Crect x='28.5' y='9' width='5.5' height='25' rx='1.2' fill='%2330b0f0'/%3E%3C/svg%3E">
 </head>
 <body class="<?= $discret ? 'privacy' : '' ?>">
@@ -117,11 +119,11 @@ $discret = pref('fin_discret') === '1';
       <button class="icon-btn" id="settingsBtn" title="Réglages" aria-label="Réglages">⚙️</button>
       <button class="icon-btn" id="themeBtn" title="Changer de thème" aria-label="Changer de thème">☀️</button>
       <button class="icon-btn" id="accountBtn" title="Mon compte (<?= e($user['username']) ?>)" aria-label="Mon compte" onclick="location.href='compte.php'">👤</button>
-      <?php if ($user['role'] === 'admin'): ?>
-        <button class="icon-btn" id="adminBtn" title="Administration" aria-label="Administration" onclick="location.href='admin/index.php'">🛠️</button>
-      <?php endif; ?>
+      <?= tools_button() ?>
     </div>
   </header>
+  <!-- Dossier « Outils » : Avis, Weather report, import, export (et administration) -->
+  <?= tools_panel('', $user) ?>
 
   <main>
     <!-- ===== Période affichée ===== -->
@@ -385,11 +387,12 @@ $discret = pref('fin_discret') === '1';
   <!-- Données de l'utilisateur, lues dans MySQL par PHP -->
   <script>window.FINANCITY = <?= $json ?>;</script>
   <!-- JavaScript du tableau de bord (fait main, sans librairie), dans cet ordre -->
-  <script src="assets/js/donnees.js?v=16"></script>
-  <script src="assets/js/graphiques.js?v=16"></script>
-  <script src="assets/js/affichage.js?v=16"></script>
-  <script src="assets/js/etudiant.js?v=16"></script>
-  <script src="assets/js/evenements.js?v=16"></script>
-  <script src="assets/js/loupe.js?v=16"></script>
+  <script src="assets/js/donnees.js?v=18"></script>
+  <script src="assets/js/graphiques.js?v=18"></script>
+  <script src="assets/js/affichage.js?v=18"></script>
+  <script src="assets/js/etudiant.js?v=18"></script>
+  <script src="assets/js/evenements.js?v=18"></script>
+  <script src="assets/js/outils.js?v=18"></script>
+  <script src="assets/js/loupe.js?v=18"></script>
 </body>
 </html>

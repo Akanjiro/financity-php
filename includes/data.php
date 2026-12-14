@@ -7,6 +7,7 @@
    ========================================================= */
 
 require_once __DIR__ . '/functions.php';
+require_once __DIR__ . '/icons.php';
 
 /* ---------- Lecture ---------- */
 
@@ -15,7 +16,8 @@ function categories_for_js()
 {
     $list = [];
     foreach (get_categories() as $c) {
-        $list[$c['slug']] = ['name' => $c['name'], 'emoji' => $c['emoji'], 'color' => $c['color'], 'type' => $c['type']];
+        // icon : dessin SVG fait par icons.php (pas d'emoji : ils changent d'un navigateur à l'autre)
+        $list[$c['slug']] = ['name' => $c['name'], 'emoji' => $c['emoji'], 'icon' => icon_svg($c['slug']), 'color' => $c['color'], 'type' => $c['type']];
     }
     return $list;
 }

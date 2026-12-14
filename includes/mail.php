@@ -154,7 +154,8 @@ function mail_goodbye($user)
 
 // ---------- Weather report ----------
 
-// Nouveau signalement : prévient chaque administrateur
+// Nouveau signalement : envoyé à REPORT_EMAIL (config.php) si elle est remplie,
+// sinon à chaque administrateur
 function mail_report_new($id, $user, $report)
 {
     $body = "Nouveau signalement #$id de {$user['username']} :\n\n"
@@ -162,8 +163,13 @@ function mail_report_new($id, $user, $report)
           . str_repeat('-', 40) . "\n"
           . $report['description'] . "\n\n"
           . 'À gérer ici : ' . site_url() . "admin/weather-report.php\n";
+    $subject = "⛈️ Weather report #$id : " . $report['title'];
+    if (defined('REPORT_EMAIL') && filter_var(REPORT_EMAIL, FILTER_VALIDATE_EMAIL)) {
+        send_mail(REPORT_EMAIL, $subject, $body);
+        return;
+    }
     foreach (db_all("SELECT email FROM users WHERE role = 'admin'") as $admin) {
-        send_mail($admin['email'], "⛈️ Weather report #$id : " . $report['title'], $body);
+        send_mail($admin['email'], $subject, $body);
     }
 }
 

@@ -385,6 +385,7 @@ function imp_guess_csv($text, $sep = null)
         'date' => imp_guess_date_format($date_values),
         'dec' => imp_guess_decimal($amount_values),
         'invert' => false,
+        'monthly' => true,
     ];
 }
 
@@ -519,6 +520,7 @@ function imp_guess($import)
         'date' => $import['kind'] === 'ofx' ? 'compact' : imp_guess_date_format(array_column($raw, 'date')),
         'dec' => $import['kind'] === 'ofx' ? '.' : imp_guess_decimal(array_column($raw, 'amount')),
         'invert' => false,
+        'monthly' => true,
     ];
 }
 
@@ -543,6 +545,7 @@ function imp_clean_cfg($post, $ncols)
         'date' => array_key_exists($post['date'] ?? '', imp_date_formats()) ? $post['date'] : 'dmY',
         'dec' => array_key_exists($post['dec'] ?? '', imp_decimals()) ? $post['dec'] : ',',
         'invert' => !empty($post['invert']),
+        'monthly' => !empty($post['monthly']),
     ];
     $roles = imp_roles();
     for ($i = 0; $i < min($ncols, 60); $i++) {
@@ -577,6 +580,10 @@ function imp_label_key($label)
 function imp_guess_slug($label, $type)
 {
     $l = ' ' . imp_label_key($label) . ' ';
+    // virement entre personnes ("Virement à Claude Martin") : pas de devinette par mot-clé
+    if (preg_match('/^ (vir|virement|to|transfer|paiement envoye|payment from|from|de) /', $l)) {
+        return '';
+    }
     $words = $type === 'income' ? [
         'bourse' => ['crous', 'bourse'],
         'salaire' => ['salaire', 'paie', 'paye', 'remuneration', 'payroll', 'salary'],
@@ -587,7 +594,10 @@ function imp_guess_slug($label, $type)
         'transports' => ['sncf', 'ratp', 'navigo', 'uber', 'bolt', 'blablacar', 'air france', 'air caraibes', 'corsair',
             'total', 'esso', 'shell', 'bp ', 'carburant', 'essence', 'station', 'peage', 'parking', 'bus', 'tram', 'lime'],
         'abonnements' => ['netflix', 'spotify', 'deezer', 'disney', 'prime video', 'amazon prime', 'canal', 'youtube',
-            'apple com', 'icloud', 'google', 'free mobile', 'orange', 'sfr', 'bouygues', 'red by', 'sosh', 'abonnement', 'basic fit', 'fitness'],
+            'apple com', 'icloud', 'google one', 'google storage', 'free mobile', 'orange', 'sfr', 'bouygues', 'red by', 'sosh',
+            'abonnement', 'basic fit', 'fitness', 'openai', 'chatgpt', 'claude', 'anthropic', 'mistral', 'perplexity', 'midjourney',
+            'notion', 'adobe', 'microsoft', 'office', 'canva', 'github', 'dropbox', 'playstation plus', 'game pass', 'crunchyroll',
+            'paramount', 'audible', 'kindle', 'duolingo', 'nordvpn', 'proton', 'twitch', 'patreon', 'discord', 'snapchat'],
         'loyer' => ['loyer', 'bailleur', 'foncia', 'nexity', 'residence'],
         'sante' => ['pharmacie', 'pharma', 'medecin', 'docteur', 'dentiste', 'doctolib', 'mutuelle', 'hopital', 'clinique', 'opticien'],
         'etudes' => ['universite', 'fac ', 'librairie', 'gibert', 'papeterie', 'cours', 'scolarite', 'cvec'],
@@ -706,8 +716,11 @@ function imp_operations($import, $cfg, $user_id)
         } else {
             foreach ($monthly as $m) {
                 $day_gap = abs((int) substr($m['date'], 8, 2) - (int) substr($date, 8, 2));
-                if ($m['type'] === $type && abs((float) $m['amount'] - $value) < 0.01 && $date >= $m['date']
-                    && (!$m['end_date'] || $date <= $m['end_date']) && ($day_gap <= 3 || $day_gap >= 27)) {
+                $same_amount = abs((float) $m['amount'] - $value) < 0.01 && ($day_gap <= 3 || $day_gap >= 27);
+                // même libellé, montant proche (abonnement payé en dollars : le prix en euros bouge un peu)
+                $same_label = imp_label_key($m['label']) === imp_label_key($label) && abs((float) $m['amount'] - $value) <= 0.2 * $value;
+                if ($m['type'] === $type && $date >= $m['date'] && (!$m['end_date'] || $date <= $m['end_date'])
+                    && ($same_amount || $same_label)) {
                     $status = 'mensuel';
                     break;
                 }
@@ -716,10 +729,53 @@ function imp_operations($import, $cfg, $user_id)
 
         $result['ops'][] = [
             'uid' => $uid, 'date' => $date, 'label' => $label, 'amount' => $value, 'type' => $type,
-            'category' => $slug, 'category_id' => $cats[$slug]['id'] ?? 0, 'status' => $status,
+            'category' => $slug, 'category_id' => $cats[$slug]['id'] ?? 0, 'status' => $status, 'recurring' => 0,
         ];
     }
+
+    imp_find_monthly($result['ops'], $cfg['monthly'] ?? true);
     return $result;
+}
+
+/*
+  Opérations mensuelles ("Chaque mois") :
+  - un abonnement ou un loyer (catégorie devinée) ;
+  - ou la même opération (même libellé, montant à 5 % près) une fois par mois sur plusieurs mois.
+  Dans Financity, une opération "Chaque mois" est enregistrée UNE fois et revient toute seule :
+  on garde la plus ancienne (cochée "Chaque mois"), les suivantes sont marquées "mensuel" et pas importées.
+*/
+function imp_find_monthly(&$ops, $auto)
+{
+    $groups = [];
+    foreach ($ops as $i => $op) {
+        $groups[$op['type'] . '|' . imp_label_key($op['label'])][] = $i;
+    }
+    foreach ($groups as $list) {
+        usort($list, function ($a, $b) use ($ops) {
+            return strcmp($ops[$a]['date'], $ops[$b]['date']);
+        });
+        $first = $ops[$list[0]];
+        $months = array_unique(array_map(function ($i) use ($ops) {
+            return substr($ops[$i]['date'], 0, 7);
+        }, $list));
+        $amounts = array_map(function ($i) use ($ops) {
+            return $ops[$i]['amount'];
+        }, $list);
+        $repeat = count($list) >= 2 && count($months) === count($list) && max($amounts) - min($amounts) <= 0.05 * max($amounts);
+        $subscription = $auto && $first['type'] === 'expense' && in_array($first['category'], ['abonnements', 'loyer'], true);
+        if (!$repeat && !$subscription) {
+            continue;
+        }
+        if ($first['status'] === 'nouveau') {
+            $ops[$list[0]]['recurring'] = 1;
+        }
+        // les mois suivants sont déjà couverts par l'opération mensuelle
+        foreach (array_slice($list, 1) as $i) {
+            if ($ops[$i]['status'] === 'nouveau' && substr($ops[$i]['date'], 0, 7) !== substr($first['date'], 0, 7)) {
+                $ops[$i]['status'] = 'mensuel';
+            }
+        }
+    }
 }
 
 // Enregistre les opérations choisies ; renvoie le nombre ajouté
@@ -733,9 +789,9 @@ function imp_save($user_id, $ops, $with_duplicates)
             continue;
         }
         // INSERT IGNORE + clé unique (user_id, uid) : jamais deux fois la même ligne
-        $added += db_exec('INSERT IGNORE INTO transactions (user_id, uid, category_id, label, amount, date)
-                           VALUES (?, ?, ?, ?, ?, ?)', 'isisds',
-            [$user_id, $op['uid'], $op['category_id'], $op['label'], $op['amount'], $op['date']]);
+        $added += db_exec('INSERT IGNORE INTO transactions (user_id, uid, category_id, label, amount, date, recurring)
+                           VALUES (?, ?, ?, ?, ?, ?, ?)', 'isisdsi',
+            [$user_id, $op['uid'], $op['category_id'], $op['label'], $op['amount'], $op['date'], $op['recurring']]);
     }
     mysqli_commit(db());
     return $added;

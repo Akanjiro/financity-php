@@ -28,12 +28,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (mb_strlen($comment) > 1000) {
             $errors[] = 'Commentaire : 1000 caractères maximum.';
         }
+        $mine_before = db_one('SELECT id FROM reviews WHERE user_id = ?', 'i', [$user['id']]);
         if (!$errors) {
             // un seul avis par personne : s'il existe déjà, on le modifie
             db_exec('INSERT INTO reviews (user_id, rating, comment) VALUES (?, ?, ?)
                      ON DUPLICATE KEY UPDATE rating = VALUES(rating), comment = VALUES(comment), updated_at = CURRENT_TIMESTAMP',
                 'iis', [$user['id'], $rating, $comment]);
-            flash('Merci pour ton avis !');
+            flash($mine_before ? 'Ton avis a été modifié.' : 'Merci pour ton avis !');
             redirect('avis.php');
         }
     } elseif ($action === 'delete') {
@@ -60,6 +61,8 @@ foreach (db_all('SELECT rating, COUNT(*) AS n FROM reviews GROUP BY rating') as 
 
 $reviews = db_all('SELECT r.*, u.username FROM reviews r JOIN users u ON u.id = r.user_id ORDER BY r.updated_at DESC LIMIT 200');
 $mine = $user ? db_one('SELECT * FROM reviews WHERE user_id = ?', 'i', [$user['id']]) : null;
+// avec un avis déjà publié : on l'affiche, et le formulaire s'ouvre avec le bouton « Modifier mon avis »
+$editing = !$mine || isset($_GET['modifier']) || $errors;
 $form = [
     'rating' => (int) ($_POST['rating'] ?? ($mine['rating'] ?? 0)),
     'comment' => $_POST['comment'] ?? ($mine['comment'] ?? ''),
@@ -93,7 +96,21 @@ require __DIR__ . '/includes/header.php';
       <div class="card-head"><h2>Ton avis</h2></div>
       <p class="muted"><a class="link" href="connexion.php">Connecte-toi</a> pour noter Financity.</p>
     <?php else: ?>
-      <div class="card-head"><h2><?= $mine ? 'Modifier mon avis' : 'Ton avis' ?></h2></div>
+      <?php if (!$editing): ?>
+        <div class="card-head"><h2>Ton avis</h2><span class="muted"><?= e(date_fr($mine['updated_at'])) ?></span></div>
+        <span class="stars big" aria-label="<?= (int) $mine['rating'] ?> sur 5"><?= stars($mine['rating']) ?></span>
+        <p class="my-comment"><?= $mine['comment'] !== '' ? nl2br(e($mine['comment'])) : '<span class="muted">Pas de commentaire.</span>' ?></p>
+        <div class="review-actions">
+          <a class="btn primary" href="avis.php?modifier=1#mon-avis">✏️ Modifier mon avis</a>
+          <form method="post" class="inline" data-confirm="Supprimer ton avis ?">
+            <?= csrf_field() ?>
+            <input type="hidden" name="action" value="delete">
+            <input type="hidden" name="id" value="<?= (int) $mine['id'] ?>">
+            <button class="btn ghost danger-text">Supprimer</button>
+          </form>
+        </div>
+      <?php else: ?>
+      <div class="card-head" id="mon-avis"><h2><?= $mine ? 'Modifier mon avis' : 'Ton avis' ?></h2></div>
       <?php foreach ($errors as $err): ?><div class="flash error"><?= e($err) ?></div><?php endforeach; ?>
       <form method="post" class="form">
         <?= csrf_field() ?>
@@ -108,15 +125,11 @@ require __DIR__ . '/includes/header.php';
         <label>Commentaire (facultatif)
           <textarea name="comment" rows="4" maxlength="1000" placeholder="Ce que tu aimes, ce qui manque…"><?= e($form['comment']) ?></textarea>
         </label>
-        <button class="btn primary"><?= $mine ? 'Enregistrer' : 'Publier mon avis' ?></button>
+        <div class="sheet-actions">
+          <?php if ($mine): ?><a class="btn ghost" href="avis.php">Annuler</a><?php endif; ?>
+          <button class="btn primary"><?= $mine ? 'Enregistrer les modifications' : 'Publier mon avis' ?></button>
+        </div>
       </form>
-      <?php if ($mine): ?>
-        <form method="post" class="inline gap-top" data-confirm="Supprimer ton avis ?">
-          <?= csrf_field() ?>
-          <input type="hidden" name="action" value="delete">
-          <input type="hidden" name="id" value="<?= (int) $mine['id'] ?>">
-          <button class="pill-btn small danger-text">Supprimer mon avis</button>
-        </form>
       <?php endif; ?>
     <?php endif; ?>
   </article>
@@ -137,6 +150,9 @@ require __DIR__ . '/includes/header.php';
             <small class="muted"><?= e(date_fr($r['updated_at'])) ?><?= $r['updated_at'] !== $r['created_at'] ? ' · modifié' : '' ?></small>
           </div>
           <span class="stars small" aria-label="<?= (int) $r['rating'] ?> sur 5"><?= stars($r['rating']) ?></span>
+          <?php if ($user && (int) $r['user_id'] === (int) $user['id']): ?>
+            <a class="pill-btn small" href="avis.php?modifier=1#mon-avis">Modifier</a>
+          <?php endif; ?>
           <?php if (is_admin()): ?>
             <form method="post" class="inline" data-confirm="Supprimer l'avis de <?= e($r['username']) ?> ?">
               <?= csrf_field() ?>

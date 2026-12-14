@@ -32,6 +32,10 @@ define('SMTP_PASS', '');
 define('MAIL_FROM', 'no-reply@financity.local');
 define('MAIL_FROM_NAME', 'Financity');
 
+// Adresse qui reçoit les nouveaux signalements du Weather report.
+// Laisse '' pour les envoyer aux comptes administrateurs.
+define('REPORT_EMAIL', '');
+
 // Adresse du site, pour le lien "mot de passe oublié" envoyé par mail.
 // Laisse vide : elle est trouvée toute seule (ex : http://localhost:8888/financity-php/).
 // En ligne, mets-la en entier : 'https://TONCOMPTE.alwaysdata.net/'

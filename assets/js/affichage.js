@@ -112,7 +112,7 @@ function render(animated = true) {
   $("#catLegend").innerHTML = byCat.slice(0, 5).map((c) => {
     const pct = (c.value / cur.expense) * 100;
     return `<li>
-      <span>${escapeHTML(c.emoji)}</span><span>${escapeHTML(c.name)}</span>
+      <span>${catIcon(c)}</span><span>${escapeHTML(c.name)}</span>
       <span class="val">${pct.toFixed(0)} %</span>
       <div class="bar"><i style="width:${pct}%;background:${c.color}"></i></div>
     </li>`;
@@ -164,7 +164,7 @@ function renderFilterChips(list) {
   ];
   present.forEach((key) => {
     const c = catOf(key);
-    chips.push(`<button class="chip ${state.filter === key ? "active" : ""}" data-filter="${escapeHTML(key)}">${escapeHTML(c.emoji)} ${escapeHTML(c.name)}</button>`);
+    chips.push(`<button class="chip ${state.filter === key ? "active" : ""}" data-filter="${escapeHTML(key)}">${catIcon(c)} ${escapeHTML(c.name)}</button>`);
   });
   presentTags.forEach((g) => {
     chips.push(`<button class="chip ${state.filter === "tag:" + g.id ? "active" : ""}" data-filter="tag:${g.id}"><i class="dot" style="background:${g.color}"></i> ${escapeHTML(g.name)}</button>`);
@@ -202,7 +202,7 @@ function renderList(list) {
     const c = catOf(t.category);
     const sign = t.type === "income" ? "+" : "−";
     html += `<li class="tx ${t.upcoming ? "upcoming" : ""} ${t.hidden ? "masked" : ""}" data-id="${t.id}" style="--i:${Math.min(i, 15)}">
-      <div class="tx-icon" style="background:${c.color}22">${t.hidden ? "🔒" : escapeHTML(c.emoji)}</div>
+      <div class="tx-icon" style="background:${c.color}22;color:${c.color}">${t.hidden ? LOCK_ICON : catIcon(c)}</div>
       <div class="tx-info">
         <strong>${t.hidden ? "Opération masquée" : escapeHTML(t.label)}</strong>
         <span>${t.upcoming ? "⏳ à venir · " : ""}${escapeHTML(c.name)}${t.recurring ? " · 🔁 mensuel" : ""}${t.type === "expense" && settings.hourly > 0 && !t.hidden ? " · ≈ " + jobTime(t.amount) + " de job" : ""}</span>
@@ -236,7 +236,7 @@ function renderSubscriptions() {
     if (toISO(next) < t.date) next = parseISO(t.date);
 
     return `<li class="sub ${t.hidden ? "masked" : ""}" data-id="${t.id}" style="--i:${i}" title="Cliquer pour modifier">
-      <div class="tx-icon" style="background:${c.color}22">${t.hidden ? "🔒" : escapeHTML(c.emoji)}</div>
+      <div class="tx-icon" style="background:${c.color}22;color:${c.color}">${t.hidden ? LOCK_ICON : catIcon(c)}</div>
       <div>${t.hidden ? "Opération masquée" : escapeHTML(t.label)}<small>le ${next.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</small></div>
       <div class="sub-right">
         <span class="sub-amount">${t.type === "income" ? "+" : "−"}${fmt(t.amount)}</span>
@@ -281,7 +281,7 @@ function renderCatGrid(animate = false) {
   if (animate) { void grid.offsetWidth; grid.classList.add("swap"); }
   grid.innerHTML = cats.map(([key, c], i) =>
     `<button type="button" class="cat-btn ${key === state.formCat ? "active" : ""}" data-cat="${key}" style="--c:${c.color};--i:${i}">
-      <span>${escapeHTML(c.emoji)}</span>${escapeHTML(c.name)}
+      <span>${catIcon(c)}</span>${escapeHTML(c.name)}
     </button>`
   ).join("");
 }

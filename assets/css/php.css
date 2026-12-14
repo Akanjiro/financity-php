@@ -230,3 +230,78 @@ a.chip.active { background: var(--text); color: var(--bg); }
 /* bouton « Relevé » de la carte Opérations */
 .no-wrap { white-space: nowrap; flex-shrink: 0; }
 @media (max-width: 560px) { .hide-sm { display: none; } }
+
+/* ---------- Icônes des catégories (SVG au trait, voir includes/icons.php) ---------- */
+.ico { width: 1.15em; height: 1.15em; display: inline-block; vertical-align: -.2em; flex-shrink: 0; }
+.cat-btn span { display: grid; place-items: center; color: var(--muted); transition: color .2s; }
+.cat-btn:hover span { color: var(--text); }
+.cat-btn.active span { color: var(--c); }
+.cat-btn.active { color: var(--c); }
+.tx-icon .ico { width: 22px; height: 22px; }
+.tx-icon.small .ico { width: 18px; height: 18px; }
+.sub .tx-icon .ico { width: 19px; height: 19px; }
+.chip .ico { width: 15px; height: 15px; vertical-align: -3px; }
+.cat-legend .ico { width: 16px; height: 16px; vertical-align: -3px; color: var(--muted); }
+.table td.cat-cell { white-space: nowrap; }
+.table td.cat-cell .ico { color: var(--c); width: 18px; height: 18px; vertical-align: -4px; margin-right: 4px; }
+
+/* avis : le sien, avant modification */
+.stars.big { font-size: 32px; }
+.my-comment { margin: 10px 0 16px; line-height: 1.5; overflow-wrap: anywhere; }
+.review-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.review-actions .btn, .review-actions form { flex: 1; }
+.review-actions form .btn { width: 100%; }
+
+/* bulle de verre sur le Weather report */
+
+.kind-pick, .report-filters { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.kind-pick .chip, .report-filters .chip { transition: transform .3s var(--ease), background .2s, color .2s; }
+.kind-pick .chip.glide-hover, .report-filters .chip.glide-hover { transform: scale(1.08); }
+
+/* ---------- Dossier « Outils » (barre du haut) ---------- */
+.tools-btn .ico { width: 19px; height: 19px; }
+.tools-btn.active { background: var(--field-strong); transform: scale(1.08); }
+.tools-panel {
+  position: fixed; z-index: 30;
+  width: 300px;
+  padding: 14px 14px 10px;
+  border-radius: 28px;
+  background: var(--glass-strong);
+  transform: scale(.2);
+  opacity: 0;
+  transition: transform .38s var(--ease), opacity .2s;
+}
+.tools-panel.open { transform: none; opacity: 1; }
+.tools-panel.closing { transform: scale(.2); opacity: 0; transition: transform .22s ease-in, opacity .2s; }
+.tools-title { font-size: 13px; font-weight: 600; color: var(--muted); text-align: center; margin-bottom: 10px; }
+.tools-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 4px; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.tool-app {
+  display: flex; flex-direction: column; align-items: center; gap: 7px;
+  padding: 8px 4px; border-radius: 18px;
+  text-align: center; font-size: 12px; line-height: 1.2;
+  transition: transform .3s var(--ease), background .2s;
+}
+.tools-panel.open .tool-app { animation: appIn .4s var(--ease) backwards; animation-delay: calc(var(--i) * 35ms + 60ms); }
+@keyframes appIn { from { opacity: 0; transform: scale(.6); } }
+.tool-app:hover, .tool-app.glide-hover { background: var(--hover); transform: scale(1.06); }
+.tool-icon {
+  width: 52px; height: 52px; border-radius: 15px;
+  display: grid; place-items: center; color: #fff;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--c) 80%, #fff), var(--c));
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--c) 35%, transparent), inset 0 1px 0 rgba(255,255,255,.4);
+}
+.tool-icon .ico { width: 26px; height: 26px; }
+@media (max-width: 560px) { .tools-panel { width: min(300px, calc(100vw - 24px)); } }
+
+/* Weather report : qui voit quoi */
+.who-sees { font-size: 12px; margin: -8px 0 12px; }
+
+/* Téléphone : la barre du haut du tableau de bord passe sur 2 lignes
+   (logo + boutons, puis Jour / Mois / Année) au lieu de déborder de l'écran */
+@media (max-width: 560px) {
+  .topbar:has(#viewSwitch) { flex-wrap: wrap; row-gap: 8px; border-radius: 26px; }
+  .topbar #viewSwitch { order: 3; flex-basis: 100%; display: flex; }
+  .topbar #viewSwitch button { flex: 1; }
+  .top-actions { gap: 6px; }
+  .top-actions .icon-btn { width: 36px; height: 36px; }
+}

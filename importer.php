@@ -12,6 +12,7 @@
 
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/import.php';
+require_once __DIR__ . '/includes/icons.php';
 
 $user = require_login();
 require_table('import_formats');
@@ -127,7 +128,7 @@ $status_labels = [
     'nouveau' => ['Nouvelle', 'ok'],
     'deja' => ['Déjà importée', 'off'],
     'doublon' => ['Doublon probable', 'warn'],
-    'mensuel' => ['Déjà en « Chaque mois »', 'warn'],
+    'mensuel' => ['Couverte par « Chaque mois »', 'warn'],
 ];
 $kinds = ['csv' => 'CSV', 'ofx' => 'OFX', 'qif' => 'QIF'];
 $done = $_SESSION['import_done'] ?? null;
@@ -244,6 +245,7 @@ require __DIR__ . '/includes/header.php';
           <label class="switch"><input type="checkbox" name="header" value="1" <?= $cfg['header'] ? 'checked' : '' ?>><span class="track"></span>La 1re ligne du tableau contient les noms des colonnes</label>
         <?php endif; ?>
         <label class="switch"><input type="checkbox" name="invert" value="1" <?= $cfg['invert'] ? 'checked' : '' ?>><span class="track"></span>Inverser les signes (si tes dépenses apparaissent en revenus)</label>
+        <label class="switch"><input type="checkbox" name="monthly" value="1" <?= ($cfg['monthly'] ?? true) ? 'checked' : '' ?>><span class="track"></span>Cocher « Chaque mois » pour les abonnements et le loyer</label>
       </div>
 
       <?php if ($import['kind'] === 'csv'): ?>
@@ -299,7 +301,7 @@ require __DIR__ . '/includes/header.php';
               <tr class="<?= $op['status'] === 'nouveau' ? '' : 'dim' ?>">
                 <td><?= e(date('d/m/Y', strtotime($op['date']))) ?></td>
                 <td><?= e($op['label']) ?></td>
-                <td><?= $c ? e($c['emoji'] . ' ' . $c['name']) : '' ?></td>
+                <td class="cat-cell" style="--c:<?= e($c['color'] ?? '#8e8e93') ?>"><?= $c ? icon_svg($c['slug']) . ' ' . e($c['name']) : '' ?><?= $op['recurring'] ? ' <span class="chip status info">🔁 Chaque mois</span>' : '' ?></td>
                 <td class="num money <?= $op['type'] === 'income' ? 'plus' : 'minus' ?>"><?= $op['type'] === 'income' ? '+' : '−' ?><?= e(euros($op['amount'])) ?></td>
                 <td><span class="chip status <?= $status_labels[$op['status']][1] ?>"><?= e($status_labels[$op['status']][0]) ?></span></td>
               </tr>

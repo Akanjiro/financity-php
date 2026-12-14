@@ -96,7 +96,7 @@ require __DIR__ . '/../includes/header.php';
   <a class="pill-btn" href="?statut=<?= e(urlencode($filter)) ?>&amp;export=1" title="Télécharger ces signalements en texte">⬇︎ Exporter</a>
 </section>
 
-<div class="chips gap-below">
+<div class="chips gap-below report-filters">
   <a class="chip <?= $filter === 'ouverts' ? 'active' : '' ?>" href="?statut=ouverts">À traiter (<?= $counts['ouverts'] ?>)</a>
   <?php foreach ($statuses as $k => $s): ?>
     <a class="chip <?= $filter === $k ? 'active' : '' ?>" href="?statut=<?= e($k) ?>"><?= e($s[0]) ?> (<?= $counts[$k] ?>)</a>

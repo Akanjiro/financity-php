@@ -8,6 +8,7 @@
      $here       adresse de la page (pour y revenir après un changement de thème)
    ========================================================= */
 
+require_once __DIR__ . '/tools.php';
 $root = $root ?? '';
 $here = $here ?? 'index.php';
 $user = current_user();
@@ -20,8 +21,8 @@ $discret = pref('fin_discret') === '1';
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title><?= e($page_title ?? 'Financity') ?> — Financity</title>
-  <link rel="stylesheet" href="<?= $root ?>assets/css/style.css?v=16">
-  <link rel="stylesheet" href="<?= $root ?>assets/css/php.css?v=16">
+  <link rel="stylesheet" href="<?= $root ?>assets/css/style.css?v=18">
+  <link rel="stylesheet" href="<?= $root ?>assets/css/php.css?v=18">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%231c1c2e'/%3E%3Ccircle cx='11' cy='11' r='3.5' fill='%23ff9f0a'/%3E%3Crect x='6' y='25' width='5.5' height='9' rx='1.2' fill='%235e5ce6'/%3E%3Crect x='13.5' y='20' width='5.5' height='14' rx='1.2' fill='%236e7cf5'/%3E%3Crect x='21' y='15' width='5.5' height='19' rx='1.2' fill='%230a84ff'/%3E%3Crect x='28.5' y='9' width='5.5' height='25' rx='1.2' fill='%2330b0f0'/%3E%3C/svg%3E">
 </head>
 <body class="<?= $discret ? 'privacy' : '' ?>">
@@ -60,9 +61,7 @@ $discret = pref('fin_discret') === '1';
         <button class="icon-btn" title="Changer de thème" aria-label="Changer de thème"><?= $theme === 'dark' ? '☀️' : '🌙' ?></button>
       </form>
       <?php if ($user): ?>
-        <?php if ($user['role'] === 'admin'): ?>
-          <a class="icon-btn" href="<?= $root ?>admin/index.php" title="Administration" aria-label="Administration">🛠️</a>
-        <?php endif; ?>
+        <?= tools_button() ?>
         <a class="icon-btn" href="<?= $root ?>compte.php" title="Mon compte" aria-label="Mon compte">👤</a>
         <form method="post" action="<?= $root ?>deconnexion.php">
           <?= csrf_field() ?>
@@ -73,6 +72,7 @@ $discret = pref('fin_discret') === '1';
       <?php endif; ?>
     </div>
   </header>
+  <?php if ($user): ?><?= tools_panel($root, $user) ?><?php endif; ?>
 
   <main>
     <?php foreach (get_flashes() as $f): ?>
