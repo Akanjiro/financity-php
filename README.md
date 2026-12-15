@@ -47,12 +47,12 @@ Le site garde tout ce que faisait la version GitHub Pages, avec le même design 
 - Vue par jour, mois ou année : solde, revenus, dépenses, argent investi, comparaison avec la période précédente
 - Graphique d'évolution, répartition par catégorie, recherche et filtres (catégories et étiquettes)
 - Fenêtre d'ajout / modification d'une opération, avec étiquettes ; raccourcis clavier ← → , N et Échap
-- Opérations mensuelles enregistrées une seule fois, bouton « Arrêter » qui garde l'historique
+- Opérations mensuelles enregistrées une seule fois, bouton « Arrêter » qui garde l'historique ; un mois qui a déjà son vrai paiement (même libellé) n'est pas compté deux fois
 - Reste à vivre jusqu'à la prochaine bourse, été sans bourse, objectifs d'épargne, simulateur d'investissement, coût en temps
 - Masquer une opération, mode discret, thème clair ou sombre, loupe en verre (`loupe.js`)
 - Export / import JSON
 - Comptes : inscription (avec mail de bienvenue), connexion, modification du profil et du mot de passe, mot de passe oublié (lien par mail), suppression du compte (avec mail)
-- **Import de relevé bancaire** (`importer.php`) : CSV de n'importe quelle banque, OFX et QIF. Le séparateur, la ligne d'en-tête, les colonnes (date, libellé, montant ou débit / crédit), le format des dates et la virgule décimale sont devinés ; l'utilisateur corrige chaque choix avec des listes déroulantes et voit l'aperçu se mettre à jour. Les réglages sont mémorisés par utilisateur et par type de fichier. Doublons évités (identifiant d'import unique, même jour + même montant, opérations « Chaque mois »). Catégorie devinée (libellé déjà connu, sinon mots-clés)
+- **Import de relevé bancaire** (`importer.php`) : CSV de n'importe quelle banque, OFX et QIF. Le séparateur, la ligne d'en-tête, les colonnes (date, libellé, montant ou débit / crédit), le format des dates et la virgule décimale sont devinés ; l'utilisateur corrige chaque choix avec des listes déroulantes et voit l'aperçu se mettre à jour. Les réglages sont mémorisés par utilisateur et par type de fichier. Doublons évités (identifiant d'import unique, même jour + même montant, opérations « Chaque mois »). Catégorie devinée (libellé déjà connu, sinon mots-clés). Abonnements détectés : même commerçant payé tous les 20 à 45 jours et encore payé récemment ; le dernier paiement devient « Chaque mois »
 - **Donner son avis** (`avis.php`) : note sur 5 étoiles et commentaire, un avis par personne (modifiable), moyenne, nombre de votes, répartition et liste des avis
 - **Weather report** (`weather-report.php`) : les membres signalent un problème et suivent son état ; l'admin le gère dans `admin/weather-report.php` (statut, réponse envoyée par mail, export texte)
 - Administration réservée aux comptes `admin`

@@ -50,10 +50,26 @@ function shift(date, view, n) {
   Astuce : les dates au format "AAAA-MM-JJ" peuvent se comparer comme du texte,
   car l'ordre alphabétique est le même que l'ordre chronologique.
 */
+// Libellé simplifié pour comparer deux opérations : "OpenAI *ChatGPT" -> "openai chatgpt"
+const labelKey = (label) => String(label).toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, " ").trim();
+
 function getTransactions(start, end, includeFuture = false) {
   const s = toISO(start), e = toISO(end);
   const today = toISO(new Date());
   const list = [];
+
+  // Paiements réels déjà enregistrés, par mois : "expense|openai|2026-11" -> [18.63]
+  // Si une opération "Chaque mois" a déjà son vrai paiement ce mois-là (même libellé,
+  // montant proche), on ne la compte pas une 2e fois.
+  const paid = new Map();
+  for (const t of transactions) {
+    if (t.recurring) continue;
+    const key = `${t.type}|${labelKey(t.label)}|${t.date.slice(0, 7)}`;
+    if (!paid.has(key)) paid.set(key, []);
+    paid.get(key).push(t.amount);
+  }
+  const alreadyPaid = (t, occ) => (paid.get(`${t.type}|${labelKey(t.label)}|${occ.slice(0, 7)}`) || [])
+    .some((a) => Math.abs(a - t.amount) <= 0.25 * t.amount);
 
   for (const t of transactions) {
     if (!t.recurring) {
@@ -80,7 +96,9 @@ function getTransactions(start, end, includeFuture = false) {
       const future = occ > today && !includeFuture; // pas encore payé -> on ne le compte pas
       // bourse sur 10 mois : pas de versement en juillet (6) et août (7)
       const noBourse = t.category === "bourse" && settings.bourse10 && isSummer(m);
-      if (occ >= t.date && occ >= s && occ <= e && !stopped && !future && !noBourse) {
+      // occ > t.date : le mois de départ est l'opération elle-même, toujours comptée
+      const duplicate = occ > t.date && alreadyPaid(t, occ);
+      if (occ >= t.date && occ >= s && occ <= e && !stopped && !future && !noBourse && !duplicate) {
         list.push({ ...t, date: occ });
       }
       m++;

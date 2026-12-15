@@ -89,18 +89,20 @@ function send_mail($to, $subject, $body)
             'Date: ' . date('r'),
             'From: =?UTF-8?B?' . base64_encode(MAIL_FROM_NAME) . '?= <' . MAIL_FROM . '>',
             'To: <' . $to . '>',
-            'Subject: =?UTF-8?B?' . base64_encode($subject) . '?=',
+            // sujet long (titre d'un signalement) : coupé en plusieurs morceaux encodés, comme le veut la norme
+            'Subject: ' . mb_encode_mimeheader($subject, 'UTF-8', 'B', "\r\n"),
             'Message-ID: <' . bin2hex(random_bytes(8)) . '@' . $me . '>',
             'MIME-Version: 1.0',
             'Content-Type: text/plain; charset=UTF-8',
-            'Content-Transfer-Encoding: 8bit',
+            'Content-Transfer-Encoding: base64',
         ];
-        // une ligne qui commence par "." doit être doublée (sinon le serveur croit à la fin du mail)
+        // texte encodé en base64, en lignes de 76 caractères : pas de ligne trop longue
+        // (un signalement d'un seul paragraphe peut dépasser la limite de 998 caractères par ligne)
+        // et jamais de ligne commençant par "." (qui signale la fin du mail au serveur)
         $body = str_replace(["\r\n", "\r"], "\n", $body);
-        $body = preg_replace('/^\./m', '..', $body);
-        $body = str_replace("\n", "\r\n", $body);
+        $body = chunk_split(base64_encode(str_replace("\n", "\r\n", $body)), 76, "\r\n");
 
-        fwrite($socket, implode("\r\n", $headers) . "\r\n\r\n" . $body . "\r\n.\r\n");
+        fwrite($socket, implode("\r\n", $headers) . "\r\n\r\n" . $body . ".\r\n");
         $ok = smtp_expect($socket, 250);
     }
 

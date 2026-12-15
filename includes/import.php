@@ -576,13 +576,14 @@ function imp_label_key($label)
     return trim(preg_replace('/\s+/', ' ', preg_replace('/[^a-z ]/', ' ', imp_norm($label))));
 }
 
-// Catégorie devinée par mots-clés (slug), ou '' si on ne sait pas
-function imp_guess_slug($label, $type)
+// Mot-clé reconnu dans le libellé : ['slug' => catégorie, 'word' => mot trouvé], ou null
+// ("OPENAI *CHATGPT SUBSCR" et "OpenAI" donnent le même mot : openai)
+function imp_match($label, $type)
 {
     $l = ' ' . imp_label_key($label) . ' ';
     // virement entre personnes ("Virement à Claude Martin") : pas de devinette par mot-clé
     if (preg_match('/^ (vir|virement|to|transfer|paiement envoye|payment from|from|de) /', $l)) {
-        return '';
+        return null;
     }
     $words = $type === 'income' ? [
         'bourse' => ['crous', 'bourse'],
@@ -608,11 +609,18 @@ function imp_guess_slug($label, $type)
     foreach ($words as $slug => $list) {
         foreach ($list as $word) {
             if (strpos($l, ' ' . $word) !== false) {
-                return $slug;
+                return ['slug' => $slug, 'word' => $word];
             }
         }
     }
-    return '';
+    return null;
+}
+
+// Catégorie devinée par mots-clés (slug), ou '' si on ne sait pas
+function imp_guess_slug($label, $type)
+{
+    $m = imp_match($label, $type);
+    return $m ? $m['slug'] : '';
 }
 
 // Virement entre personnes, change de devise, rechargement... (jamais "Chaque mois" automatiquement)
@@ -627,6 +635,10 @@ function imp_is_transfer($label)
 function imp_sign_hint($label)
 {
     $l = ' ' . imp_label_key($label) . ' ';
+    // "Paiement envoyé par Marie" (Revolut) : c'est Marie qui paie, donc un revenu
+    if (preg_match('/^ (paiement envoye par|paiement recu|payment received|envoye par) /', $l)) {
+        return 1;
+    }
     if (preg_match('/^ (to|virement a|virement vers|vir a|vir sepa emis|paiement envoye|payment to|envoye a|envoi a|change en|exchange to|prlv|prelevement|cb|carte|retrait|withdrawal|atm) /', $l)) {
         return -1;
     }
@@ -791,8 +803,15 @@ function imp_operations($import, $cfg, $user_id)
   Un abonnement résilié (Netflix il y a 3 ans) reste donc une suite d'opérations normales,
   et ne revient pas tout seul dans les mois suivants.
   Les virements entre personnes ne deviennent jamais "Chaque mois" tout seuls.
-  Dans Financity, une opération "Chaque mois" est enregistrée UNE fois et revient toute seule :
-  on garde la 1re de la série (cochée "Chaque mois"), les suivantes sont marquées "mensuel".
+
+  "De suite" = chaque paiement tombe 20 à 45 jours après le précédent : un abonnement
+  payé le 31 octobre puis le 1er décembre compte, et un 2e paiement dans le même mois
+  (crédit API OpenAI, achat in-app) reste une opération normale au lieu de tout bloquer.
+  Le prix peut bouger un peu d'un mois à l'autre (abonnement payé en dollars).
+
+  Les paiements passés restent des opérations normales (l'historique garde les vrais montants)
+  et seul le DERNIER est coché "Chaque mois" : il revient tout seul les mois suivants,
+  au prix actuel.
 */
 function imp_find_monthly(&$ops, $auto)
 {
@@ -806,53 +825,70 @@ function imp_find_monthly(&$ops, $auto)
     }
     $still_paid = date('Y-m-d', strtotime($file_end . ' -40 days'));
 
+    // regroupe les paiements d'un même commerçant
     $groups = [];
     foreach ($ops as $i => $op) {
         if (imp_is_transfer($op['label']) && $op['category'] !== 'loyer') {
             continue;
         }
-        $groups[$op['type'] . '|' . imp_label_key($op['label'])][] = $i;
+        $match = imp_match($op['label'], $op['type']);
+        $merchant = $match && in_array($match['slug'], ['abonnements', 'loyer'], true) ? $match['word'] : imp_label_key($op['label']);
+        $groups[$op['type'] . '|' . $merchant][] = $i;
     }
+    $day = function ($date) {
+        return (int) floor(strtotime($date . ' 12:00:00') / 86400);
+    };
+
     foreach ($groups as $list) {
+        // du plus récent au plus ancien
         usort($list, function ($a, $b) use ($ops) {
-            return strcmp($ops[$a]['date'], $ops[$b]['date']);
+            return strcmp($ops[$b]['date'], $ops[$a]['date']);
         });
-        // numéro du mois (année * 12 + mois) de chaque opération
-        $months = array_map(function ($i) use ($ops) {
-            return (int) substr($ops[$i]['date'], 0, 4) * 12 + (int) substr($ops[$i]['date'], 5, 2);
-        }, $list);
-        if (count(array_unique($months)) !== count($list)) {
-            continue; // plusieurs fois dans le même mois : ce n'est pas un abonnement
-        }
-        // la dernière série de mois qui se suivent (sans trou)
-        $start = count($list) - 1;
-        while ($start > 0 && $months[$start] - $months[$start - 1] === 1) {
-            $start--;
-        }
-        $run = array_slice($list, $start);
-        $last = $ops[end($run)];
-        if ($last['date'] < $still_paid) {
-            continue; // plus payé depuis longtemps : résilié
-        }
-        $amounts = array_map(function ($i) use ($ops) {
-            return $ops[$i]['amount'];
-        }, $run);
-        $first = $ops[$run[0]];
+        $first = $ops[$list[0]];
         $subscription = $first['type'] === 'expense' && in_array($first['category'], ['abonnements', 'loyer'], true);
         // courses, transports, shopping... : même montant par hasard, pas un abonnement
-        $everyday = in_array($first['category'], ['nourriture', 'transports', 'shopping', 'loisirs', 'imprevus'], true);
-        if ($everyday || count($run) < ($subscription ? 2 : 3) || max($amounts) - min($amounts) > 0.1 * max($amounts)) {
+        if (in_array($first['category'], ['nourriture', 'transports', 'shopping', 'loisirs', 'imprevus'], true)) {
             continue;
         }
-        if ($first['status'] !== 'nouveau') {
-            continue; // déjà dans Financity : on n'y touche pas
-        }
-        $ops[$run[0]]['recurring'] = 1;
-        // les mois suivants sont déjà couverts par l'opération mensuelle
-        foreach (array_slice($run, 1) as $i) {
-            if ($ops[$i]['status'] === 'nouveau') {
-                $ops[$i]['status'] = 'mensuel';
+        $tolerance = $subscription ? .2 : .1;
+
+        // la plus longue chaîne de paiements mensuels qui finit par un paiement récent
+        $best = [];
+        foreach ($list as $start) {
+            if ($ops[$start]['date'] < $still_paid) {
+                break;
             }
+            $run = [$start];
+            $cur = $start;
+            while (true) {
+                $next = null;
+                foreach ($list as $i) {
+                    $gap = $day($ops[$cur]['date']) - $day($ops[$i]['date']);
+                    $diff = abs($ops[$i]['amount'] - $ops[$cur]['amount']);
+                    if ($gap < 20 || $gap > 45 || $diff > $tolerance * $ops[$cur]['amount']) {
+                        continue;
+                    }
+                    // plusieurs candidats : le montant le plus proche
+                    if ($next === null || $diff < abs($ops[$next]['amount'] - $ops[$cur]['amount'])) {
+                        $next = $i;
+                    }
+                }
+                if ($next === null) {
+                    break;
+                }
+                $run[] = $next;
+                $cur = $next;
+            }
+            if (count($run) > count($best)) {
+                $best = $run;
+            }
+        }
+        if (count($best) < ($subscription ? 2 : 3)) {
+            continue;
+        }
+        // le dernier paiement devient "Chaque mois" (s'il n'est pas déjà dans Financity)
+        if ($ops[$best[0]]['status'] === 'nouveau') {
+            $ops[$best[0]]['recurring'] = 1;
         }
     }
 }
@@ -863,7 +899,7 @@ function imp_save($user_id, $ops, $with_duplicates)
     $added = 0;
     mysqli_begin_transaction(db());
     foreach ($ops as $op) {
-        $wanted = $op['status'] === 'nouveau' || ($with_duplicates && $op['status'] !== 'deja');
+        $wanted = $op['status'] === 'nouveau' || ($with_duplicates && $op['status'] === 'doublon');
         if (!$wanted || !$op['category_id']) {
             continue;
         }

@@ -103,6 +103,12 @@ a.pill-btn, a.chip { display: inline-flex; align-items: center; gap: 6px; }
 /* actions des tableaux d'administration */
 .table td.actions { display: table-cell; text-align: right; white-space: nowrap; }
 .table td.actions > * { vertical-align: middle; margin-left: 6px; }
+/* téléphone : « Modifier » et ✕ l'un sous l'autre, pour que le tableau tienne dans l'écran */
+@media (max-width: 560px) {
+  .table th, .table td { padding-left: 5px; padding-right: 5px; }
+  .table td.actions { white-space: normal; width: 1%; }
+  .table td.actions > * { display: block; margin: 4px 0 4px auto; width: max-content; }
+}
 .sub-title { font-size: 16px; font-weight: 600; margin: 22px 0 10px; }
 .gap-below { margin-bottom: 14px; }
 
@@ -230,6 +236,9 @@ a.chip.active { background: var(--text); color: var(--bg); }
 /* bouton « Relevé » de la carte Opérations */
 .no-wrap { white-space: nowrap; flex-shrink: 0; }
 @media (max-width: 560px) { .hide-sm { display: none; } }
+.show-sm { display: none; }
+@media (max-width: 380px) { .hide-xs { display: none; } }
+@media (max-width: 560px) { .show-sm { display: block; font-weight: 400; overflow-wrap: anywhere; } }
 
 /* ---------- Icônes des catégories (SVG au trait, voir includes/icons.php) ---------- */
 .ico { width: 1.15em; height: 1.15em; display: inline-block; vertical-align: -.2em; flex-shrink: 0; }

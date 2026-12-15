@@ -90,14 +90,14 @@ require __DIR__ . '/../includes/header.php';
 <section class="grid">
   <article class="card glass">
     <table class="table">
-      <tr><th>Nom</th><th>Email</th><th>Rôle</th><th>Opérations</th><th>Inscrit le</th><th></th></tr>
+      <tr><th>Nom</th><th class="hide-sm">Email</th><th>Rôle</th><th class="hide-sm">Opérations</th><th class="hide-sm">Inscrit le</th><th></th></tr>
       <?php foreach ($users as $u): ?>
         <tr>
-          <td><strong><?= e($u['username']) ?></strong></td>
-          <td><?= e($u['email']) ?></td>
+          <td><strong><?= e($u['username']) ?></strong><small class="muted show-sm"><?= e($u['email']) ?></small></td>
+          <td class="hide-sm"><?= e($u['email']) ?></td>
           <td><span class="badge <?= $u['role'] === 'admin' ? '' : 'light' ?>"><?= e($u['role']) ?></span></td>
-          <td><?= (int) $u['nb'] ?></td>
-          <td><?= e(date('d/m/Y', strtotime($u['created_at']))) ?></td>
+          <td class="hide-sm"><?= (int) $u['nb'] ?></td>
+          <td class="hide-sm"><?= e(date('d/m/Y', strtotime($u['created_at']))) ?></td>
           <td class="actions">
             <a class="pill-btn small" href="?edit=<?= (int) $u['id'] ?>">Modifier</a>
             <?php if ((int) $u['id'] !== (int) $me['id']): ?>

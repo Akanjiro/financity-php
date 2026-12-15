@@ -96,14 +96,14 @@ require __DIR__ . '/../includes/header.php';
 <section class="grid">
   <article class="card glass">
     <table class="table">
-      <tr><th></th><th>Nom</th><th>Code</th><th>Type</th><th>Opérations</th><th></th></tr>
+      <tr><th class="hide-xs"></th><th>Nom</th><th class="hide-sm">Code</th><th>Type</th><th class="hide-sm">Opérations</th><th></th></tr>
       <?php foreach ($categories as $c): ?>
         <tr>
-          <td><span class="tx-icon small" style="background:<?= e($c['color']) ?>33;color:<?= e($c['color']) ?>"><?= icon_svg($c['slug']) ?></span></td>
+          <td class="hide-xs"><span class="tx-icon small" style="background:<?= e($c['color']) ?>33;color:<?= e($c['color']) ?>"><?= icon_svg($c['slug']) ?></span></td>
           <td><strong><?= e($c['name']) ?></strong></td>
-          <td class="muted"><?= e($c['slug']) ?></td>
+          <td class="muted hide-sm"><?= e($c['slug']) ?></td>
           <td><?= $c['type'] === 'income' ? 'Revenu' : 'Dépense' ?></td>
-          <td><?= (int) $c['nb'] ?></td>
+          <td class="hide-sm"><?= (int) $c['nb'] ?></td>
           <td class="actions">
             <a class="pill-btn small" href="?edit=<?= (int) $c['id'] ?>">Modifier</a>
             <form method="post" class="inline" data-confirm="Supprimer la catégorie <?= e($c['name']) ?> ?">

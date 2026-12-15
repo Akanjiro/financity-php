@@ -148,7 +148,7 @@ $status_labels = [
     'nouveau' => ['Nouvelle', 'ok'],
     'deja' => ['Déjà importée', 'off'],
     'doublon' => ['Doublon probable', 'warn'],
-    'mensuel' => ['Couverte par « Chaque mois »', 'warn'],
+    'mensuel' => ['Déjà comptée (« Chaque mois »)', 'off'],
 ];
 $kinds = ['csv' => 'CSV', 'ofx' => 'OFX', 'qif' => 'QIF'];
 $done = $_SESSION['import_done'] ?? null;
@@ -333,7 +333,8 @@ require __DIR__ . '/includes/header.php';
         <div class="chips gap-below">
           <span class="chip status ok"><?= $counts['nouveau'] ?> nouvelle(s)</span>
           <?php if ($counts['deja']): ?><span class="chip status off"><?= $counts['deja'] ?> déjà importée(s)</span><?php endif; ?>
-          <?php if ($counts['doublon'] + $counts['mensuel']): ?><span class="chip status warn"><?= $counts['doublon'] + $counts['mensuel'] ?> doublon(s) probable(s)</span><?php endif; ?>
+          <?php if ($counts['doublon']): ?><span class="chip status warn"><?= $counts['doublon'] ?> doublon(s) probable(s)</span><?php endif; ?>
+          <?php if ($counts['mensuel']): ?><span class="chip status off"><?= $counts['mensuel'] ?> déjà comptée(s) par une opération « Chaque mois »</span><?php endif; ?>
           <?php if ($result['ignored']): ?><span class="chip status off"><?= (int) $result['ignored'] ?> ligne(s) ignorée(s) (sans date ou sans montant)</span><?php endif; ?>
         </div>
         <?php if ($result['too_many']): ?>
@@ -356,15 +357,15 @@ require __DIR__ . '/includes/header.php';
           <?php if (count($result['ops']) > 200): ?><p class="muted center">… et <?= count($result['ops']) - 200 ?> autres.</p><?php endif; ?>
         </div>
 
-        <?php if ($counts['doublon'] + $counts['mensuel']): ?>
+        <?php if ($counts['doublon']): ?>
           <label class="switch gap-top"><input type="checkbox" name="duplicates" value="1"><span class="track"></span>Importer aussi les doublons probables</label>
         <?php endif; ?>
       <?php endif; ?>
 
       <div class="sheet-actions gap-top">
         <button class="btn ghost" name="do" value="cancel" formnovalidate>Annuler</button>
-        <?php if (!$missing && ($counts['nouveau'] || $counts['doublon'] || $counts['mensuel'])): ?>
-          <button class="btn primary" name="do" value="import">Importer <?= $counts['nouveau'] ?> opération(s)<?= ($counts['doublon'] + $counts['mensuel']) ? ' (+ doublons si cochés)' : '' ?></button>
+        <?php if (!$missing && ($counts['nouveau'] || $counts['doublon'])): ?>
+          <button class="btn primary" name="do" value="import">Importer <?= $counts['nouveau'] ?> opération(s)<?= $counts['doublon'] ? ' (+ doublons si cochés)' : '' ?></button>
         <?php elseif (!$missing): ?>
           <span class="muted">Rien de nouveau dans ce fichier : tout est déjà dans Financity.</span>
         <?php endif; ?>

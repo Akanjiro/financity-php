@@ -368,7 +368,11 @@ function cleanImportedTx(t) {
     date: t.date,
     recurring: !!t.recurring,
     every: t.every === 12 ? 12 : 1,
-    tags: Array.isArray(t.tags) ? [...new Set(t.tags.map(Number).filter((n) => tagIds.includes(n)))] : [],
+    // étiquettes : par numéro (sauvegarde du tableau de bord) ou par nom (export « Mes données »)
+    tags: Array.isArray(t.tags)
+      ? [...new Set(t.tags.map((x) => (typeof x === "string" && isNaN(x) ? (TAGS.find((g) => g.name === x) || {}).id : Number(x)))
+          .filter((n) => tagIds.includes(n)))]
+      : [],
   };
   if (VALID_DATE.test(t.endDate)) clean.endDate = t.endDate;
   if (t.hidden) clean.hidden = true;
@@ -389,13 +393,16 @@ function cleanImportedGoal(g) {
 }
 
 // Remplace toutes les données par celles d'une sauvegarde (après vérification)
+// Accepte la sauvegarde du tableau de bord ({ transactions, goals, settings })
+// et le fichier « Télécharger mes données » de Mon compte ({ operations, objectifs, reglages })
 function applyBackup(data) {
-  const list = Array.isArray(data) ? data : data && Array.isArray(data.transactions) ? data.transactions : null;
+  const pickList = (...lists) => lists.find(Array.isArray);
+  const list = Array.isArray(data) ? data : data && pickList(data.transactions, data.operations);
   if (!list) throw new Error("Fichier invalide");
   transactions = list.map(cleanImportedTx).filter(Boolean);
   if (!Array.isArray(data)) {
-    goals = (Array.isArray(data.goals) ? data.goals : []).map(cleanImportedGoal).filter(Boolean);
-    const s2 = data.settings || {};
+    goals = (pickList(data.goals, data.objectifs) || []).map(cleanImportedGoal).filter(Boolean);
+    const s2 = data.settings || data.reglages || {};
     if (typeof s2.hourly === "number" && s2.hourly >= 0) settings.hourly = s2.hourly;
     if (typeof s2.bourse10 === "boolean") settings.bourse10 = s2.bourse10;
   }
