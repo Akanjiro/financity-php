@@ -615,6 +615,35 @@ function imp_guess_slug($label, $type)
     return '';
 }
 
+// Virement entre personnes, change de devise, rechargement... (jamais "Chaque mois" automatiquement)
+function imp_is_transfer($label)
+{
+    $l = ' ' . imp_label_key($label) . ' ';
+    return (bool) preg_match('/^ (vir|virt|virement|transfer|transfert|to|from|de|a|paiement envoye|payment from|payment to|envoye|envoi|recu|money added|top up|rechargement|change|exchange|echange) /', $l);
+}
+
+// Sens attendu d'après le libellé : -1 = dépense, 1 = revenu, 0 = on ne sait pas
+// ("To Riley" ou "Netflix" sont des dépenses, "Virement de Vanessa" ou "Remboursement" des revenus)
+function imp_sign_hint($label)
+{
+    $l = ' ' . imp_label_key($label) . ' ';
+    if (preg_match('/^ (to|virement a|virement vers|vir a|vir sepa emis|paiement envoye|payment to|envoye a|envoi a|change en|exchange to|prlv|prelevement|cb|carte|retrait|withdrawal|atm) /', $l)) {
+        return -1;
+    }
+    if (preg_match('/^ (from|virement de|vir de|vir sepa recu|payment from|recu de|remboursement|refund|top up|rechargement|money added|salaire|cashback) /', $l)) {
+        return 1;
+    }
+    $expense = imp_guess_slug($label, 'expense');
+    $income = imp_guess_slug($label, 'income');
+    if ($expense !== '' && $income === '') {
+        return -1;
+    }
+    if ($income !== '' && $expense === '') {
+        return 1;
+    }
+    return 0;
+}
+
 /*
   Transforme les lignes brutes en opérations prêtes à enregistrer, et dit pour chacune
   si elle est nouvelle ou déjà là :
@@ -626,7 +655,8 @@ function imp_guess_slug($label, $type)
 function imp_operations($import, $cfg, $user_id)
 {
     $raw = imp_raw($import, $cfg);
-    $result = ['ops' => [], 'ignored' => 0, 'too_many' => count($raw) > IMP_MAX_ROWS];
+    $result = ['ops' => [], 'ignored' => 0, 'too_many' => count($raw) > IMP_MAX_ROWS,
+               'signs' => ['agree' => 0, 'disagree' => 0, 'examples' => []]];
     $raw = array_slice($raw, 0, IMP_MAX_ROWS);
 
     // catégories : slug -> [id, type]
@@ -687,6 +717,20 @@ function imp_operations($import, $cfg, $user_id)
             $label = $type === 'income' ? 'Revenu importé' : 'Dépense importée';
         }
 
+        // le sens lu colle-t-il au libellé ? (sert à repérer des signes inversés)
+        $hint = imp_sign_hint($label);
+        if ($hint !== 0) {
+            if (($hint < 0) === ($type === 'expense')) {
+                $result['signs']['agree']++;
+            } else {
+                $result['signs']['disagree']++;
+                $example = $label . ' (' . ($type === 'income' ? '+' : '−') . euros($value) . ')';
+                if (count($result['signs']['examples']) < 3 && !in_array($example, $result['signs']['examples'], true)) {
+                    $result['signs']['examples'][] = $example;
+                }
+            }
+        }
+
         // identifiant d'import : le même fichier réimporté donne les mêmes identifiants
         if (!empty($r['fitid'])) {
             $uid = 'ofx' . substr(sha1($r['fitid'] . '|' . $date . '|' . $value), 0, 37);
@@ -741,39 +785,72 @@ function imp_operations($import, $cfg, $user_id)
 
 /*
   Opérations mensuelles ("Chaque mois") :
-  - un abonnement ou un loyer (catégorie devinée) ;
-  - ou la même opération (même libellé, montant à 5 % près) une fois par mois sur plusieurs mois.
+  - un abonnement ou un loyer (catégorie devinée) payé au moins 2 mois de suite ;
+  - ou la même opération (même libellé, montant à 10 % près) au moins 3 mois de suite.
+  ET elle doit être encore active : payée dans les 40 derniers jours du relevé.
+  Un abonnement résilié (Netflix il y a 3 ans) reste donc une suite d'opérations normales,
+  et ne revient pas tout seul dans les mois suivants.
+  Les virements entre personnes ne deviennent jamais "Chaque mois" tout seuls.
   Dans Financity, une opération "Chaque mois" est enregistrée UNE fois et revient toute seule :
-  on garde la plus ancienne (cochée "Chaque mois"), les suivantes sont marquées "mensuel" et pas importées.
+  on garde la 1re de la série (cochée "Chaque mois"), les suivantes sont marquées "mensuel".
 */
 function imp_find_monthly(&$ops, $auto)
 {
+    if (!$auto || !$ops) {
+        return;
+    }
+    $file_end = max(array_column($ops, 'date'));
+    // relevé trop ancien : impossible de savoir ce qui continue aujourd'hui
+    if ($file_end < date('Y-m-d', strtotime('-60 days'))) {
+        return;
+    }
+    $still_paid = date('Y-m-d', strtotime($file_end . ' -40 days'));
+
     $groups = [];
     foreach ($ops as $i => $op) {
+        if (imp_is_transfer($op['label']) && $op['category'] !== 'loyer') {
+            continue;
+        }
         $groups[$op['type'] . '|' . imp_label_key($op['label'])][] = $i;
     }
     foreach ($groups as $list) {
         usort($list, function ($a, $b) use ($ops) {
             return strcmp($ops[$a]['date'], $ops[$b]['date']);
         });
-        $first = $ops[$list[0]];
-        $months = array_unique(array_map(function ($i) use ($ops) {
-            return substr($ops[$i]['date'], 0, 7);
-        }, $list));
+        // numéro du mois (année * 12 + mois) de chaque opération
+        $months = array_map(function ($i) use ($ops) {
+            return (int) substr($ops[$i]['date'], 0, 4) * 12 + (int) substr($ops[$i]['date'], 5, 2);
+        }, $list);
+        if (count(array_unique($months)) !== count($list)) {
+            continue; // plusieurs fois dans le même mois : ce n'est pas un abonnement
+        }
+        // la dernière série de mois qui se suivent (sans trou)
+        $start = count($list) - 1;
+        while ($start > 0 && $months[$start] - $months[$start - 1] === 1) {
+            $start--;
+        }
+        $run = array_slice($list, $start);
+        $last = $ops[end($run)];
+        if ($last['date'] < $still_paid) {
+            continue; // plus payé depuis longtemps : résilié
+        }
         $amounts = array_map(function ($i) use ($ops) {
             return $ops[$i]['amount'];
-        }, $list);
-        $repeat = count($list) >= 2 && count($months) === count($list) && max($amounts) - min($amounts) <= 0.05 * max($amounts);
-        $subscription = $auto && $first['type'] === 'expense' && in_array($first['category'], ['abonnements', 'loyer'], true);
-        if (!$repeat && !$subscription) {
+        }, $run);
+        $first = $ops[$run[0]];
+        $subscription = $first['type'] === 'expense' && in_array($first['category'], ['abonnements', 'loyer'], true);
+        // courses, transports, shopping... : même montant par hasard, pas un abonnement
+        $everyday = in_array($first['category'], ['nourriture', 'transports', 'shopping', 'loisirs', 'imprevus'], true);
+        if ($everyday || count($run) < ($subscription ? 2 : 3) || max($amounts) - min($amounts) > 0.1 * max($amounts)) {
             continue;
         }
-        if ($first['status'] === 'nouveau') {
-            $ops[$list[0]]['recurring'] = 1;
+        if ($first['status'] !== 'nouveau') {
+            continue; // déjà dans Financity : on n'y touche pas
         }
+        $ops[$run[0]]['recurring'] = 1;
         // les mois suivants sont déjà couverts par l'opération mensuelle
-        foreach (array_slice($list, 1) as $i) {
-            if ($ops[$i]['status'] === 'nouveau' && substr($ops[$i]['date'], 0, 7) !== substr($first['date'], 0, 7)) {
+        foreach (array_slice($run, 1) as $i) {
+            if ($ops[$i]['status'] === 'nouveau') {
                 $ops[$i]['status'] = 'mensuel';
             }
         }

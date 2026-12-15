@@ -49,8 +49,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $saved = imp_saved_cfg($uid, $import['sig']);
             $import['remembered'] = (bool) $saved;
             $import['cfg'] = $saved ?: imp_guess($import);
+            // dépenses lues comme des revenus ("To Riley" en +, "Netflix" en +...) : on inverse tout seul
+            $import['auto_invert'] = false;
+            if (!imp_missing($import, $import['cfg'])) {
+                $signs = imp_operations($import, $import['cfg'], $uid)['signs'];
+                if ($signs['disagree'] >= 3 && $signs['disagree'] >= 2 * $signs['agree']) {
+                    $import['cfg']['invert'] = !$import['cfg']['invert'];
+                    $import['auto_invert'] = true;
+                }
+            }
             $_SESSION['import'] = $import;
             unset($_SESSION['import_done']);
+            redirect('importer.php');
+        }
+    } elseif ($do === 'purge') {
+        // ---------- Effacer tout ce qui vient d'un import (pour réimporter proprement) ----------
+        if (empty($_POST['confirm'])) {
+            $error = 'Coche la case de confirmation pour effacer tes opérations importées.';
+        } else {
+            $n = db_exec("DELETE FROM transactions WHERE user_id = ? AND (uid LIKE 'imp%' OR uid LIKE 'ofx%')", 'i', [$uid]);
+            db_exec('DELETE FROM import_formats WHERE user_id = ?', 'i', [$uid]); // réglages mémorisés oubliés aussi
+            unset($_SESSION['import'], $_SESSION['import_done']);
+            flash($n . ' opération(s) importée(s) effacée(s). Tu peux réimporter ton relevé.');
             redirect('importer.php');
         }
     } elseif (!$import) {
@@ -132,6 +152,9 @@ $status_labels = [
 ];
 $kinds = ['csv' => 'CSV', 'ofx' => 'OFX', 'qif' => 'QIF'];
 $done = $_SESSION['import_done'] ?? null;
+$imported_count = (int) (db_one("SELECT COUNT(*) AS n FROM transactions WHERE user_id = ? AND (uid LIKE 'imp%' OR uid LIKE 'ofx%')", 'i', [$uid])['n'] ?? 0);
+$signs = $result['signs'] ?? ['agree' => 0, 'disagree' => 0, 'examples' => []];
+$signs_wrong = $signs['disagree'] >= 3 && $signs['disagree'] > $signs['agree'];
 
 $page_title = 'Importer un relevé';
 $here = 'importer.php';
@@ -182,6 +205,22 @@ require __DIR__ . '/includes/header.php';
     </article>
   </section>
 
+  <?php if ($imported_count): ?>
+    <section class="card glass gap-top">
+      <div class="card-head"><h2>🧹 Repartir de zéro</h2></div>
+      <p>Tu as <b><?= $imported_count ?></b> opération(s) venant d'un import. Si les chiffres ne collent pas avec ta banque
+        (dépenses lues en revenus, vieux abonnements comptés chaque mois…), efface-les puis réimporte ton relevé :
+        les nouvelles règles feront mieux.</p>
+      <p class="muted">Les opérations ajoutées à la main, tes objectifs et tes réglages ne sont pas touchés.</p>
+      <form method="post" class="form gap-top">
+        <?= csrf_field() ?>
+        <input type="hidden" name="do" value="purge">
+        <label class="switch"><input type="checkbox" name="confirm" value="1" required><span class="track"></span>Oui, effacer mes <?= $imported_count ?> opérations importées</label>
+        <button class="btn danger gap-top">Effacer les opérations importées</button>
+      </form>
+    </section>
+  <?php endif; ?>
+
 <?php else: ?>
   <form method="post" class="form" id="impForm" data-autosubmit>
     <?= csrf_field() ?>
@@ -195,6 +234,13 @@ require __DIR__ . '/includes/header.php';
         <p class="muted gap-below">💾 Réglages repris de ton dernier import de ce type de fichier.</p>
       <?php else: ?>
         <p class="muted gap-below">🔎 Réglages détectés automatiquement. Corrige ce qui ne va pas : l'aperçu se met à jour.</p>
+      <?php endif; ?>
+      <?php if (!empty($import['auto_invert'])): ?>
+        <div class="flash">↕️ Dans ce fichier, les dépenses étaient lues comme des revenus : Financity a inversé les signes tout seul. Vérifie l'aperçu.</div>
+      <?php endif; ?>
+      <?php if ($signs_wrong): ?>
+        <div class="flash error">⚠️ Les signes ont l'air inversés, par exemple <?= e(implode(', ', $signs['examples'])) ?>.
+          Coche ou décoche « Inverser les signes » ci-dessous.</div>
       <?php endif; ?>
 
       <div class="imp-settings">
@@ -245,7 +291,7 @@ require __DIR__ . '/includes/header.php';
           <label class="switch"><input type="checkbox" name="header" value="1" <?= $cfg['header'] ? 'checked' : '' ?>><span class="track"></span>La 1re ligne du tableau contient les noms des colonnes</label>
         <?php endif; ?>
         <label class="switch"><input type="checkbox" name="invert" value="1" <?= $cfg['invert'] ? 'checked' : '' ?>><span class="track"></span>Inverser les signes (si tes dépenses apparaissent en revenus)</label>
-        <label class="switch"><input type="checkbox" name="monthly" value="1" <?= ($cfg['monthly'] ?? true) ? 'checked' : '' ?>><span class="track"></span>Cocher « Chaque mois » pour les abonnements et le loyer</label>
+        <label class="switch"><input type="checkbox" name="monthly" value="1" <?= ($cfg['monthly'] ?? true) ? 'checked' : '' ?>><span class="track"></span>Cocher « Chaque mois » pour les abonnements, le loyer et ce qui revient tous les mois (seulement s'ils sont encore payés)</label>
       </div>
 
       <?php if ($import['kind'] === 'csv'): ?>
