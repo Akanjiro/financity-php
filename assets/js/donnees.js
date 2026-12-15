@@ -25,6 +25,10 @@ const UNKNOWN_CAT = { name: "Autres", emoji: "📦", icon: "", color: "#8e8e93",
 // Il vient du serveur (liste fixe), pas de l'utilisateur : on peut l'insérer tel quel.
 const catIcon = (c) => c.icon || escapeHTML(c.emoji);
 const LOCK_ICON = window.FINANCITY.lock || "🔒";
+// Opération répétée : tous les combien de mois ? (1 = chaque mois, 12 = chaque année)
+const everyOf = (t) => (t.every === 12 ? 12 : 1);
+// Une opération répétée est encore active si elle n'a pas été arrêtée (date de fin) avant demain
+const isActive = (t, today) => t.recurring && (!t.endDate || t.endDate > today);
 const catOf = (key) => CATEGORIES[key] || CATEGORIES.autres || UNKNOWN_CAT;
 const TAGS = window.FINANCITY.tags; // [{ id, name, color }]
 

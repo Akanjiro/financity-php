@@ -719,7 +719,9 @@ function imp_operations($import, $cfg, $user_id)
                 $same_amount = abs((float) $m['amount'] - $value) < 0.01 && ($day_gap <= 3 || $day_gap >= 27);
                 // même libellé, montant proche (abonnement payé en dollars : le prix en euros bouge un peu)
                 $same_label = imp_label_key($m['label']) === imp_label_key($label) && abs((float) $m['amount'] - $value) <= 0.2 * $value;
-                if ($m['type'] === $type && $date >= $m['date'] && (!$m['end_date'] || $date <= $m['end_date'])
+                // opération « Chaque année » (recurring = 12) : seulement le même mois
+                $right_month = (int) $m['recurring'] !== 12 || substr($m['date'], 5, 2) === substr($date, 5, 2);
+                if ($m['type'] === $type && $right_month && $date >= $m['date'] && (!$m['end_date'] || $date <= $m['end_date'])
                     && ($same_amount || $same_label)) {
                     $status = 'mensuel';
                     break;

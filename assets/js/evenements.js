@@ -44,7 +44,11 @@ document.querySelectorAll(".backdrop").forEach((b) =>
 $("#addBtn").onclick = () => openForm();
 $("#txForm").addEventListener("submit", submitForm);
 $("#amount").addEventListener("input", updateTimeCost);
-$("#recurring").addEventListener("change", (e) => $("#recurHint").classList.toggle("show", e.target.checked));
+// Chaque mois / Chaque année : un seul des deux à la fois
+$("#recurring").addEventListener("change", (e) => { if (e.target.checked) $("#yearly").checked = false; updateRepeatHints(); });
+$("#yearly").addEventListener("change", (e) => { if (e.target.checked) $("#recurring").checked = false; updateRepeatHints(); });
+// Opération arrêtée : « La relancer » enlève la date de fin (enregistré avec le bouton Enregistrer)
+$("#restartBtn").addEventListener("click", () => { state.formEnd = null; updateRepeatHints(); });
 $("#typeSwitch").addEventListener("click", (e) => { if (e.target.dataset.type) setFormType(e.target.dataset.type); });
 $("#tagPick").addEventListener("click", (e) => {
   const chip = e.target.closest("[data-tag]");

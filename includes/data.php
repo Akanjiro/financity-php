@@ -54,6 +54,8 @@ function get_user_data($user_id)
             'amount' => (float) $r['amount'],
             'date' => $r['date'],
             'recurring' => (bool) $r['recurring'],
+            // every : tous les combien de mois (colonne recurring : 0 = non, 1 = chaque mois, 12 = chaque année)
+            'every' => (int) $r['recurring'] === 12 ? 12 : 1,
             'tags' => $tags[$r['id']] ?? [],
         ];
         if ($r['end_date']) {
@@ -113,7 +115,8 @@ function clean_transaction($t, $category_ids, $tag_ids)
         'label' => mb_substr(trim((string) ($t['label'] ?? '')), 0, 100),
         'amount' => $amount,
         'date' => $date,
-        'recurring' => empty($t['recurring']) ? 0 : 1,
+        // 0 = pas répétée, 1 = chaque mois, 12 = chaque année
+        'recurring' => empty($t['recurring']) ? 0 : ((int) ($t['every'] ?? 1) === 12 ? 12 : 1),
         'end_date' => valid_date($end) ? $end : null,
         'hidden' => empty($t['hidden']) ? 0 : 1,
         'tags' => array_values(array_unique($tags)),

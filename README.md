@@ -91,7 +91,7 @@ Le site garde tout ce que faisait la version GitHub Pages, avec le même design 
 ```
 users (id, username, email, password_hash, role, created_at)
 categories (id, slug, name, emoji, color, type, position)
-transactions (id, user_id → users, uid, category_id → categories, label, amount, date, recurring, end_date, hidden, created_at)
+transactions (id, user_id → users, uid, category_id → categories, label, amount, date, recurring, end_date, hidden, created_at)   ← recurring : 0 = une fois, 1 = chaque mois, 12 = chaque année
 tags (id, name, color)
 transaction_tag (transaction_id → transactions, tag_id → tags)   ← many to many
 goals (id, user_id → users, uid, emoji, name, target, saved, monthly)

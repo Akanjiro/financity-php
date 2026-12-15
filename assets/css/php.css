@@ -305,3 +305,9 @@ a.chip.active { background: var(--text); color: var(--bg); }
   .top-actions { gap: 6px; }
   .top-actions .icon-btn { width: 36px; height: 36px; }
 }
+
+/* Fenêtre d'ajout : Chaque mois / Chaque année */
+#txForm .row { flex-wrap: wrap; }
+#txForm .row input[type=date] { min-width: 160px; }
+.repeat-pick { display: flex; flex-wrap: wrap; gap: 8px 14px; }
+.form-hint .link { font: inherit; font-weight: 600; cursor: pointer; }

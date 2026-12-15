@@ -61,11 +61,20 @@ function getTransactions(start, end, includeFuture = false) {
       continue;
     }
 
-    const day = parseISO(t.date).getDate();
+    const first = parseISO(t.date);
+    const day = first.getDate();
+    const every = everyOf(t); // 1 = chaque mois, 12 = chaque année
     let y = start.getFullYear(), m = start.getMonth();
 
     // on parcourt chaque mois de la période
     while (new Date(y, m, 1) <= end) {
+      // chaque année : seulement le mois anniversaire
+      const gap = (y - first.getFullYear()) * 12 + (m - first.getMonth());
+      if (gap % every !== 0) {
+        m++;
+        if (m > 11) { m = 0; y++; }
+        continue;
+      }
       const occ = toISO(payDate(y, m, day));
       const stopped = t.endDate && occ > t.endDate;
       const future = occ > today && !includeFuture; // pas encore payé -> on ne le compte pas

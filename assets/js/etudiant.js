@@ -16,7 +16,7 @@
 // La bourse = l'opération mensuelle de catégorie "bourse" encore active
 function getBourse() {
   const today = toISO(new Date());
-  return transactions.find((t) => t.recurring && t.category === "bourse" && (!t.endDate || t.endDate >= today));
+  return transactions.find((t) => isActive(t, today) && t.category === "bourse");
 }
 
 /*
@@ -237,8 +237,8 @@ function renderSimulator(animated = true) {
   if (!monthlyInput.dataset.touched) {
     const today = toISO(new Date());
     const auto = transactions
-      .filter((t) => t.recurring && t.category === "investissement" && (!t.endDate || t.endDate >= today))
-      .reduce((sum, t) => sum + t.amount, 0);
+      .filter((t) => isActive(t, today) && t.category === "investissement")
+      .reduce((sum, t) => sum + (everyOf(t) === 12 ? t.amount / 12 : t.amount), 0);
     monthlyInput.value = auto || 50;
   }
 
@@ -367,6 +367,7 @@ function cleanImportedTx(t) {
     amount,
     date: t.date,
     recurring: !!t.recurring,
+    every: t.every === 12 ? 12 : 1,
     tags: Array.isArray(t.tags) ? [...new Set(t.tags.map(Number).filter((n) => tagIds.includes(n)))] : [],
   };
   if (VALID_DATE.test(t.endDate)) clean.endDate = t.endDate;

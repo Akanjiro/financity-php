@@ -205,7 +205,7 @@ function renderList(list) {
       <div class="tx-icon" style="background:${c.color}22;color:${c.color}">${t.hidden ? LOCK_ICON : catIcon(c)}</div>
       <div class="tx-info">
         <strong>${t.hidden ? "Opération masquée" : escapeHTML(t.label)}</strong>
-        <span>${t.upcoming ? "⏳ à venir · " : ""}${escapeHTML(c.name)}${t.recurring ? " · 🔁 mensuel" : ""}${t.type === "expense" && settings.hourly > 0 && !t.hidden ? " · ≈ " + jobTime(t.amount) + " de job" : ""}</span>
+        <span>${t.upcoming ? "⏳ à venir · " : ""}${escapeHTML(c.name)}${t.recurring ? (t.endDate ? " · ⏹ arrêté" : everyOf(t) === 12 ? " · 🔁 annuel" : " · 🔁 mensuel") : ""}${t.type === "expense" && settings.hourly > 0 && !t.hidden ? " · ≈ " + jobTime(t.amount) + " de job" : ""}</span>
         ${tagBadges(t)}
       </div>
       <div class="tx-amount ${t.type}">${sign}${fmt(t.amount)}</div>
@@ -221,23 +221,29 @@ function renderList(list) {
 // Liste des opérations récurrentes encore actives + prochaine date
 function renderSubscriptions() {
   const today = toISO(new Date());
-  const subs = transactions.filter((t) => t.recurring && (!t.endDate || t.endDate >= today));
+  const subs = transactions.filter((t) => isActive(t, today));
 
   let monthly = 0;
   const items = subs.map((t, i) => {
     const c = catOf(t.category);
-    if (t.type === "expense") monthly += t.amount;
+    const yearly = everyOf(t) === 12;
+    // un abonnement annuel compte pour 1/12 de son prix chaque mois dans le total
+    if (t.type === "expense") monthly += yearly ? t.amount / 12 : t.amount;
 
-    // prochaine échéance : ce mois-ci si pas encore passée, sinon le mois prochain
+    // prochaine échéance : ce mois-ci (ou cette année) si pas encore passée, sinon la suivante
     const now = new Date();
-    const day = parseISO(t.date).getDate();
-    let next = payDate(now.getFullYear(), now.getMonth(), day);
-    if (toISO(next) < today) next = payDate(now.getFullYear(), now.getMonth() + 1, day);
-    if (toISO(next) < t.date) next = parseISO(t.date);
+    const first = parseISO(t.date);
+    const day = first.getDate();
+    let next = yearly ? payDate(now.getFullYear(), first.getMonth(), day) : payDate(now.getFullYear(), now.getMonth(), day);
+    if (toISO(next) < today) {
+      next = yearly ? payDate(now.getFullYear() + 1, first.getMonth(), day) : payDate(now.getFullYear(), now.getMonth() + 1, day);
+    }
+    if (toISO(next) < t.date) next = first;
+    const when = next.toLocaleDateString("fr-FR", yearly ? { day: "numeric", month: "short", year: "numeric" } : { day: "numeric", month: "short" });
 
     return `<li class="sub ${t.hidden ? "masked" : ""}" data-id="${t.id}" style="--i:${i}" title="Cliquer pour modifier">
       <div class="tx-icon" style="background:${c.color}22;color:${c.color}">${t.hidden ? LOCK_ICON : catIcon(c)}</div>
-      <div>${t.hidden ? "Opération masquée" : escapeHTML(t.label)}<small>le ${next.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })}</small></div>
+      <div>${t.hidden ? "Opération masquée" : escapeHTML(t.label)}<small>${yearly ? "chaque année · " : ""}le ${when}</small></div>
       <div class="sub-right">
         <span class="sub-amount">${t.type === "income" ? "+" : "−"}${fmt(t.amount)}</span>
         <div class="sub-btns">
@@ -249,7 +255,7 @@ function renderSubscriptions() {
   });
 
   $("#subsList").innerHTML = items.join("") ||
-    `<li class="muted" style="padding:8px">Coche « Chaque mois » en ajoutant une opération pour la voir ici.</li>`;
+    `<li class="muted" style="padding:8px">Coche « Chaque mois » ou « Chaque année » en ajoutant une opération pour la voir ici.</li>`;
   $("#subsTotal").textContent = monthly ? `${fmt(monthly)} / mois` : "";
 }
 
@@ -337,8 +343,10 @@ function openForm(id = null) {
   $("#amount").value = t ? t.amount : "";
   $("#label").value = t ? t.label : "";
   $("#date").value = t ? t.date : toISO(state.view === "day" ? state.cursor : new Date());
-  $("#recurring").checked = t ? !!t.recurring : false;
-  $("#recurHint").classList.toggle("show", $("#recurring").checked);
+  $("#recurring").checked = t ? !!t.recurring && everyOf(t) === 1 : false;
+  $("#yearly").checked = t ? !!t.recurring && everyOf(t) === 12 : false;
+  state.formEnd = t && t.recurring && t.endDate ? t.endDate : null; // opération répétée déjà arrêtée ?
+  updateRepeatHints();
   if (t) state.formCat = t.category;
   state.formTags = t && t.tags ? [...t.tags] : [];
   renderTagPick();
@@ -396,13 +404,17 @@ function submitForm(e) {
     label: $("#label").value.trim() || catOf(state.formCat).name,
     amount,
     date: $("#date").value,
-    recurring: $("#recurring").checked,
+    recurring: $("#recurring").checked || $("#yearly").checked,
+    every: $("#yearly").checked ? 12 : 1,
     tags: [...state.formTags],
   };
 
   if (state.editingId) {
     const t = transactions.find((x) => x.id === state.editingId);
     Object.assign(t, data);
+    // date de fin : gardée si l'opération est arrêtée, enlevée si on l'a relancée ou si elle n'est plus répétée
+    if (state.formEnd && data.recurring) t.endDate = state.formEnd;
+    else delete t.endDate;
     toast("Opération modifiée ✓");
   } else {
     transactions.push({ id: uid(), ...data });
@@ -456,9 +468,18 @@ function applyPrivacy(on) {
   setCookie("fin_discret", on ? "1" : "0");
 }
 
+// Bulles d'aide sous « Chaque mois / Chaque année » de la fenêtre d'ajout
+function updateRepeatHints() {
+  const on = $("#recurring").checked || $("#yearly").checked;
+  $("#recurUnit").textContent = $("#yearly").checked ? "années" : "mois";
+  $("#recurHint").classList.toggle("show", on && !state.formEnd);
+  $("#stoppedHint").classList.toggle("show", on && !!state.formEnd);
+  if (state.formEnd) $("#stoppedDate").textContent = parseISO(state.formEnd).toLocaleDateString("fr-FR");
+}
+
 function stopRecurring(id) {
   const t = transactions.find((x) => x.id === id);
-  t.endDate = toISO(new Date()); // l'historique reste, mais plus rien après aujourd'hui
+  t.endDate = toISO(new Date()); // l'historique reste (ce qui est déjà passé), mais plus rien après aujourd'hui
   save();
   render(false);
   toast(`« ${escapeHTML(t.label)} » arrêté`, () => {
