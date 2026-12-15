@@ -7,6 +7,12 @@
    EHLO -> STARTTLS -> AUTH LOGIN -> MAIL FROM -> RCPT TO -> DATA -> QUIT
    ========================================================= */
 
+// fichier à inclure, pas une page : ouvert directement dans le navigateur -> introuvable
+if (get_included_files()[0] === __FILE__) {
+    http_response_code(404);
+    exit;
+}
+
 require_once __DIR__ . '/functions.php';
 
 // Lit la réponse du serveur (elle peut tenir sur plusieurs lignes)

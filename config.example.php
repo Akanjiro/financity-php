@@ -6,6 +6,12 @@
    il contient tes mots de passe.
    ========================================================= */
 
+// fichier à inclure, pas une page : ouvert directement dans le navigateur -> introuvable
+if (get_included_files()[0] === __FILE__) {
+    http_response_code(404);
+    exit;
+}
+
 // ---------- Base de données MySQL ----------
 // MAMP / MAMP PRO (Mac) : localhost (passe par le socket MySQL de MAMP), root / root
 // XAMPP (Windows) : localhost, port 3306, root / (vide)

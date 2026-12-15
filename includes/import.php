@@ -14,6 +14,12 @@
    que imp_operations() transforme en vraies opérations.
    ========================================================= */
 
+// fichier à inclure, pas une page : ouvert directement dans le navigateur -> introuvable
+if (get_included_files()[0] === __FILE__) {
+    http_response_code(404);
+    exit;
+}
+
 require_once __DIR__ . '/functions.php';
 
 const IMP_MAX_BYTES = 2000000; // 2 Mo

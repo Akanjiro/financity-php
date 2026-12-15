@@ -8,6 +8,12 @@
    donc pas d'injection SQL possible.
    ========================================================= */
 
+// fichier à inclure, pas une page : ouvert directement dans le navigateur -> introuvable
+if (get_included_files()[0] === __FILE__) {
+    http_response_code(404);
+    exit;
+}
+
 if (!file_exists(__DIR__ . '/../config.php')) {
     http_response_code(500);
     exit('Configuration manquante : copie config.example.php en config.php puis lance install.php.');

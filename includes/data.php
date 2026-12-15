@@ -6,6 +6,12 @@
    Utilisé par index.php (lecture) et api.php (écriture).
    ========================================================= */
 
+// fichier à inclure, pas une page : ouvert directement dans le navigateur -> introuvable
+if (get_included_files()[0] === __FILE__) {
+    http_response_code(404);
+    exit;
+}
+
 require_once __DIR__ . '/functions.php';
 require_once __DIR__ . '/icons.php';
 

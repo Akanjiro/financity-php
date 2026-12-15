@@ -4,3 +4,8 @@ config.php
 .DS_Store
 .vscode/
 .idea/
+
+# mode maintenance (activé / désactivé depuis Administration, propre à chaque serveur)
+maintenance.flag
+# protections propres au serveur en ligne (dossier .git...)
+.htaccess

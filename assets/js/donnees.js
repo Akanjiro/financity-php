@@ -108,6 +108,10 @@ async function sync(keepalive = false) {
       toast("⚠️ Session expirée : recharge la page", () => location.reload(), "Recharger", 8000);
       return;
     }
+    if (r.status === 503) { // mode maintenance : la modification reste en attente
+      if (!keepalive) toast("🛠️ Site en maintenance : modification pas encore enregistrée", () => sync(), "Réessayer", 8000);
+      return;
+    }
     if (!r.ok) throw new Error();
     synced = { tx: tx.now, goals: gl.now, settings: st };
     unsaved = false;

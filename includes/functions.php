@@ -6,6 +6,12 @@
    cookies de préférences, dates, catégories et étiquettes.
    ========================================================= */
 
+// fichier à inclure, pas une page : ouvert directement dans le navigateur -> introuvable
+if (get_included_files()[0] === __FILE__) {
+    http_response_code(404);
+    exit;
+}
+
 require_once __DIR__ . '/db.php';
 
 // ---------- En-têtes de sécurité ----------
@@ -20,6 +26,16 @@ if (!headers_sent()) {
     if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
         header('Strict-Transport-Security: max-age=15552000');
     }
+}
+
+// ---------- Adresses bizarres ----------
+// "index.php/admin" ou "connexion.php/x/y" : le serveur ouvre quand même index.php, mais
+// le navigateur cherche alors le CSS dans "index.php/admin/assets/..." et la page s'affiche
+// sans style. On renvoie vers la vraie adresse.
+if (!empty($_SERVER['PATH_INFO']) && substr($_SERVER['SCRIPT_NAME'] ?? '', -4) === '.php') {
+    $query = $_SERVER['QUERY_STRING'] ?? '';
+    header('Location: ' . $_SERVER['SCRIPT_NAME'] . ($query !== '' ? '?' . $query : ''), true, 301);
+    exit;
 }
 
 // ---------- Session ----------

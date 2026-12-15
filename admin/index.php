@@ -8,6 +8,18 @@ require_once __DIR__ . '/../includes/auth.php';
 
 require_admin();
 
+// ---------- Mode maintenance : activer / désactiver ----------
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'maintenance') {
+    csrf_check();
+    $on = ($_POST['etat'] ?? '') === 'on';
+    if (maintenance_set($on)) {
+        flash($on ? 'Mode maintenance activé : les visiteurs voient la page « Maintenance ».' : 'Mode maintenance désactivé : le site est de nouveau ouvert à tous.');
+    } else {
+        flash("Impossible d'écrire le fichier maintenance.flag (droits du dossier). Par SSH : touch maintenance.flag pour activer, rm maintenance.flag pour désactiver.", 'error');
+    }
+    redirect('index.php');
+}
+
 $stats = [
     ['👤', 'Utilisateurs', db_one('SELECT COUNT(*) AS n FROM users')['n'], 'utilisateurs.php'],
     ['🗂️', 'Catégories', db_one('SELECT COUNT(*) AS n FROM categories')['n'], 'categories.php'],
@@ -30,6 +42,26 @@ require __DIR__ . '/../includes/header.php';
 ?>
 <section class="period">
   <div class="period-text"><h1>Administration</h1><p id="insight">Seuls les comptes avec le rôle « admin » voient cette page.</p></div>
+</section>
+
+<section class="card glass gap-below maintenance-admin">
+  <div class="card-head">
+    <h2>🛠️ Mode maintenance</h2>
+    <span class="chip status <?= maintenance_on() ? 'warn' : 'ok' ?>"><?= maintenance_on() ? 'Activé' : 'Désactivé' ?></span>
+  </div>
+  <p class="muted gap-below">Pendant une mise à jour, les visiteurs voient une page « Maintenance » au lieu du site.
+    Toi (admin), tu continues de voir le site pour tout vérifier avant de rouvrir.</p>
+  <form method="post">
+    <?= csrf_field() ?>
+    <input type="hidden" name="action" value="maintenance">
+    <?php if (maintenance_on()): ?>
+      <input type="hidden" name="etat" value="off">
+      <button class="btn primary">Rouvrir le site</button>
+    <?php else: ?>
+      <input type="hidden" name="etat" value="on">
+      <button class="btn danger">Passer en maintenance</button>
+    <?php endif; ?>
+  </form>
 </section>
 
 <section class="kpis">

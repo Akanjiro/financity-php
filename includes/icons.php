@@ -9,6 +9,12 @@
    (window.FINANCITY.categories[...].icon).
    ========================================================= */
 
+// fichier à inclure, pas une page : ouvert directement dans le navigateur -> introuvable
+if (get_included_files()[0] === __FILE__) {
+    http_response_code(404);
+    exit;
+}
+
 // Traits de chaque icône (dessin sur une grille de 24 x 24)
 function icon_paths()
 {

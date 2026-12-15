@@ -8,6 +8,12 @@
      $here       adresse de la page (pour y revenir après un changement de thème)
    ========================================================= */
 
+// fichier à inclure, pas une page : ouvert directement dans le navigateur -> introuvable
+if (get_included_files()[0] === __FILE__) {
+    http_response_code(404);
+    exit;
+}
+
 require_once __DIR__ . '/tools.php';
 $root = $root ?? '';
 $here = $here ?? 'index.php';
@@ -21,8 +27,8 @@ $discret = pref('fin_discret') === '1';
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title><?= e($page_title ?? 'Financity') ?> — Financity</title>
-  <link rel="stylesheet" href="<?= $root ?>assets/css/style.css?v=20">
-  <link rel="stylesheet" href="<?= $root ?>assets/css/php.css?v=20">
+  <link rel="stylesheet" href="<?= $root ?>assets/css/style.css?v=21">
+  <link rel="stylesheet" href="<?= $root ?>assets/css/php.css?v=21">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%231c1c2e'/%3E%3Ccircle cx='11' cy='11' r='3.5' fill='%23ff9f0a'/%3E%3Crect x='6' y='25' width='5.5' height='9' rx='1.2' fill='%235e5ce6'/%3E%3Crect x='13.5' y='20' width='5.5' height='14' rx='1.2' fill='%236e7cf5'/%3E%3Crect x='21' y='15' width='5.5' height='19' rx='1.2' fill='%230a84ff'/%3E%3Crect x='28.5' y='9' width='5.5' height='25' rx='1.2' fill='%2330b0f0'/%3E%3C/svg%3E">
 </head>
 <body class="<?= $discret ? 'privacy' : '' ?>">
@@ -75,6 +81,11 @@ $discret = pref('fin_discret') === '1';
   <?php if ($user): ?><?= tools_panel($root, $user) ?><?php endif; ?>
 
   <main>
+    <?php if (maintenance_on()): ?>
+    <div class="maintenance-banner" role="status">🛠️ <?= is_admin()
+        ? 'Mode maintenance activé : les visiteurs voient la page « Maintenance ». Tu le désactives dans <a href="' . $root . 'admin/index.php">Administration</a>.'
+        : 'Le site est en maintenance : seuls les administrateurs peuvent se connecter pour le moment.' ?></div>
+  <?php endif; ?>
     <?php foreach (get_flashes() as $f): ?>
       <div class="flash <?= e($f['type']) ?>"><?= e($f['message']) ?></div>
     <?php endforeach; ?>

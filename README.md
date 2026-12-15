@@ -30,9 +30,14 @@ Il faut PHP 8 (avec l'extension `mysqli`) et MySQL ou MariaDB : MAMP sur Mac, XA
 
 1. Dans le panneau de l'hébergeur : créer une base MySQL (ex. `compte_financity`) et noter l'hôte (`mysql-compte.alwaysdata.net`).
 2. En SSH : `git clone https://github.com/Akanjiro/financity-php.git` dans le dossier du site, puis `cp config.example.php config.php` et le remplir (`DEBUG` à `false`, `SITE_URL` en `https://...`).
-3. Ouvrir `https://.../install.php`, créer l'admin, puis bloquer `install.php` sur le serveur : `echo '<Files "install.php">Require all denied</Files>' > .htaccess` (le fichier reste dans Git, donc `git pull` marche toujours).
+3. Ouvrir `https://.../install.php`, créer l'admin, puis bloquer `install.php` sur le serveur : `chmod 000 install.php` (remettre `chmod 644` avant un `git pull`).
+   Cacher le dossier `.git` : `echo 'RedirectMatch 404 /\.git' > .htaccess` (ce `.htaccess` est propre au serveur, il n'est pas dans Git).
 4. Activer « Forcer HTTPS » dans les réglages du site.
-5. Mises à jour : `git pull` dans le dossier du site.
+5. Mises à jour : passer en maintenance (Administration → « Passer en maintenance », ou `touch maintenance.flag`), `git pull`, tester en admin, puis « Rouvrir le site » (ou `rm maintenance.flag`).
+
+### Mode maintenance
+
+Tant que le fichier `maintenance.flag` existe à la racine du site, les visiteurs et les utilisateurs voient une page « Maintenance » (code HTTP 503) et `api.php` refuse les modifications. Les administrateurs voient le site normalement (avec un bandeau) pour tester la mise à jour, et la page de connexion reste ouverte. Le bouton se trouve dans Administration.
 
 ### Prêt pour de vrais utilisateurs
 
@@ -124,6 +129,8 @@ Supprimer un utilisateur supprime ses opérations, objectifs et réglages (`ON D
 - Avis et signalements : un seul avis par compte (clé unique), 10 signalements par jour maximum, suppression limitée à ses propres avis / signalements (sauf admin)
 - Mot de passe oublié : jeton aléatoire de 64 caractères, seule son empreinte SHA-256 est en base, valable 1 heure et une seule fois, 3 demandes par heure maximum, même message que le compte existe ou non
 - `config.php` (mots de passe) n'est pas envoyé sur Git
+- Les fichiers de `includes/` (et `config.php`) ouverts directement dans le navigateur répondent 404 : ce sont des morceaux de pages, pas des pages
+- Une adresse comme `index.php/admin` (chemin collé après le nom d'une page) redirige vers la vraie page au lieu d'afficher une page sans style
 
 ## Contraintes respectées
 
