@@ -1,6 +1,6 @@
 # Financity 💸 (version PHP)
 
-Lien : file:///Applications/MAMP/htdocs/Financity/index.html
+Lien : https://github.com/Akanjiro/financity-php
 
 Financity est un site de gestion de budget pensé pour les étudiants : bourse, job, loyer, abonnements, investissements, imprévus.
 Cette version reprend le design de la [version GitHub Pages](https://akanjiro.github.io) et passe les données côté serveur, en **PHP + MySQL**, avec des comptes utilisateurs.
