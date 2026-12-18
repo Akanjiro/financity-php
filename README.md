@@ -7,6 +7,8 @@ Cette version reprend le design de la [version GitHub Pages](https://akanjiro.gi
 
 Projet PHP de Développement Web, L2 Informatique (2026/2027).
 
+**Version actuelle : 1.4.0** (journal complet sur la page `nouveautes.php` du site).
+
 ## Installation
 
 Il faut PHP 8 (avec l'extension `mysqli`) et MySQL ou MariaDB : MAMP sur Mac, XAMPP sur Windows.
@@ -63,6 +65,26 @@ Le site garde tout ce que faisait la version GitHub Pages, avec le même design 
 - **Donner son avis** (`avis.php`) : note sur 5 étoiles et commentaire, un avis par personne (modifiable), moyenne, nombre de votes, répartition et liste des avis
 - **Weather report** (`weather-report.php`) : les membres signalent un problème et suivent son état ; l'admin le gère dans `admin/weather-report.php` (statut, réponse envoyée par mail, export texte)
 - Administration réservée aux comptes `admin`
+- **Installable comme une appli** (`manifest.json` + `sw.js`) : icône sur l'écran d'accueil, plein écran ; le CSS, le JavaScript et les icônes restent sur l'appareil (jamais les données)
+- **Numéro de version** affiché en bas des pages, et page **Nouveautés** (`nouveautes.php`)
+
+## Numéro de version
+
+Il est défini à un seul endroit : `FIN_VERSION` dans `includes/version.php`, avec le journal des nouveautés juste en dessous.
+
+- chaque optimisation ou nouvelle fonctionnalité : +1 au 2e chiffre (`1.3.0` → `1.4.0`) ;
+- une simple correction de bug : +1 au 3e chiffre (`1.4.0` → `1.4.1`) ;
+- une refonte complète : +1 au 1er chiffre (`2.0.0`).
+
+Le numéro est aussi ajouté à l'adresse du CSS et du JavaScript (`style.css?v=1.4.0`) : **il faut l'augmenter après chaque modification de ces fichiers**, sinon les navigateurs (et l'appli installée) gardent l'ancienne version.
+
+| Version | Contenu |
+|---|---|
+| 1.4.0 | Installable comme une appli, annonce des nouveautés |
+| 1.3.0 | Sécurité : CSP, sessions coupées au changement de mot de passe, limites anti-robots |
+| 1.2.0 | Performances : tableau de bord jusqu'à 10× plus rapide, pages compressées, requêtes regroupées |
+| 1.1.0 | Export CSV réimportable, restauration des sauvegardes (CSV et anciens JSON) |
+| 1.0.0 | Version de départ (15/12/2026) |
 
 ## Comment les données circulent
 
@@ -148,22 +170,26 @@ PHP procédural (mysqli sans objet), pas de POO, pas de npm, pas de moteur de te
 index.php              point d'entrée (accueil visiteur ou tableau de bord)
 install.php            création de la base et du premier admin
 confidentialite.php    mentions légales et politique de confidentialité (RGPD)
-export.php             téléchargement de toutes ses données (RGPD)
+export.php             export de toutes ses opérations en CSV, réimportable (RGPD)
+nouveautes.php         numéro de version et journal des nouveautés
+manifest.json  sw.js   appli installable (icône, fichiers gardés sur l'appareil)
 api.php                enregistrement des modifications (INSERT / UPDATE / DELETE)
 config.example.php     modèle de configuration
 inscription.php  connexion.php  deconnexion.php  compte.php  preferences.php
 mot-de-passe-oublie.php  reinitialiser.php   mot de passe oublié (lien par mail)
-importer.php           import de relevé bancaire (CSV, OFX, QIF) avec aperçu
+importer.php           import de relevé bancaire (CSV, OFX, QIF) avec aperçu, ou restauration d'une sauvegarde
 avis.php               donner son avis (étoiles + commentaire)
 weather-report.php     signaler un problème et suivre son état
 admin/                 index, utilisateurs, catégories, étiquettes, weather-report
 includes/              db, fonctions, auth, données, mail, import (lecture des relevés),
+                       backup (export / restauration), version (numéro + nouveautés),
                        reports (listes du Weather report), haut et bas de page
 assets/css/            style.css (design du site) + php.css (pages PHP)
 assets/js/             tableau de bord, chargé dans cet ordre :
                          donnees.js (données + envoi à api.php), graphiques.js,
                          affichage.js, etudiant.js, evenements.js
-                       + loupe.js (bulle de verre) ; app.js pour les autres pages
+                       + loupe.js (bulle de verre), outils.js, pwa.js ; app.js pour les autres pages
+assets/img/            icônes de l'appli installable
 ```
 
 Réalisé avec l'aide d'une IA (LLM) pour générer et corriger une partie du code.

@@ -47,8 +47,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
     if (!$errors) {
+        $new_id = db_last_id(); // à lire tout de suite, avant toute autre requête INSERT
         throttle_hit('inscription');
-        login_user(db_last_id());
+        login_user($new_id);
         set_pref('fin_email', $form['email']);
 
         if (mail_welcome($form)) {
