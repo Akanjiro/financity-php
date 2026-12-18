@@ -8,10 +8,14 @@
       listes déroulantes, puis importe.
    Les doublons sont repérés et les réglages sont mémorisés
    (table import_formats) pour le prochain relevé de la même banque.
+   Reconnaît aussi les sauvegardes de Financity (fichier CSV de
+   « Exporter mes données », ou ancienne sauvegarde JSON) : elles
+   sont restaurées à l'identique (voir includes/backup.php).
    ========================================================= */
 
 require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/includes/import.php';
+require_once __DIR__ . '/includes/backup.php';
 require_once __DIR__ . '/includes/icons.php';
 
 $user = require_login();
@@ -35,10 +39,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $error = 'Fichier trop lourd (2 Mo maximum). Exporte une période plus courte.';
         } elseif ($file['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'])) {
             $error = "Le fichier n'a pas pu être envoyé. Réessaie.";
-        } elseif (!preg_match('/\.(csv|ofx|qfx|qif|txt)$/i', $file['name'])) {
-            $error = 'Formats acceptés : .csv, .ofx, .qif (ou .txt).';
+        } elseif (!preg_match('/\.(csv|ofx|qfx|qif|txt|json)$/i', $file['name'])) {
+            $error = 'Formats acceptés : .csv, .ofx, .qif, .txt, ou une sauvegarde Financity (.csv, .json).';
+        } elseif ($backup = backup_kind($text = imp_to_utf8((string) file_get_contents($file['tmp_name'])))) {
+            // ---------- Sauvegarde Financity : restauration à l'identique ----------
+            $parsed = backup_parse($text, $backup);
+            if (!$parsed['transactions'] && !$parsed['goals']) {
+                $error = 'Cette sauvegarde ne contient aucune opération lisible.';
+            } else {
+                $_SESSION['import'] = [
+                    'name' => mb_substr(basename($file['name']), 0, 80),
+                    'kind' => 'backup',
+                    'format' => $backup,
+                    'parsed' => $parsed,
+                ];
+                unset($_SESSION['import_done']);
+                redirect('importer.php');
+            }
+        } elseif (preg_match('/\.json$/i', $file['name'])) {
+            $error = "Ce fichier JSON n'est pas une sauvegarde Financity.";
         } else {
-            $text = imp_to_utf8((string) file_get_contents($file['tmp_name']));
             $import = [
                 'name' => mb_substr(basename($file['name']), 0, 80),
                 'kind' => imp_kind($text),
@@ -77,6 +97,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('importer.php');
     } elseif ($do === 'cancel') {
         unset($_SESSION['import']);
+        redirect('importer.php');
+    } elseif ($import['kind'] === 'backup') {
+        if ($do === 'restore') {
+            $added = backup_restore($uid, $import['parsed']);
+            unset($_SESSION['import']);
+            $_SESSION['import_done'] = ['added' => $added, 'name' => $import['name'], 'backup' => true];
+        }
         redirect('importer.php');
     } else {
         // ---------- Étape 2 : réglages corrigés par l'utilisateur ----------
@@ -122,7 +149,8 @@ $sample = [];
 $result = null;
 $missing = '';
 $counts = ['nouveau' => 0, 'deja' => 0, 'doublon' => 0, 'mensuel' => 0];
-if ($import) {
+$backup_counts = $import && $import['kind'] === 'backup' ? backup_counts($uid, $import['parsed']) : null;
+if ($import && !$backup_counts) {
     if ($import['kind'] === 'csv') {
         $cfg['skip'] = $cfg['skip'] ?? 0;
         $sample = array_slice(imp_csv_rows($import['text'], $cfg['sep'], $cfg['skip'] + 6), $cfg['skip']);
@@ -162,7 +190,7 @@ require __DIR__ . '/includes/header.php';
 ?>
 <section class="period">
   <a class="icon-btn" href="index.php" title="Retour au tableau de bord">‹</a>
-  <div class="period-text"><h1>Importer un relevé</h1><p id="insight">CSV, OFX ou QIF : toutes les banques</p></div>
+  <div class="period-text"><h1>Importer un relevé</h1><p id="insight">CSV, OFX ou QIF : toutes les banques, et tes sauvegardes Financity</p></div>
 </section>
 
 <?php if ($error): ?><div class="flash error"><?= e($error) ?></div><?php endif; ?>
@@ -170,9 +198,9 @@ require __DIR__ . '/includes/header.php';
 <?php if (!$import): ?>
   <?php if ($done): ?>
     <section class="card glass gap-below">
-      <div class="card-head"><h2>✅ Import terminé</h2></div>
-      <p><?= (int) $done['added'] ?> opération(s) ajoutée(s) depuis « <?= e($done['name']) ?> ».</p>
-      <p class="muted">Les catégories ont été devinées : tu peux les corriger depuis le tableau de bord. La prochaine fois, Financity reprendra la même catégorie pour le même libellé.</p>
+      <div class="card-head"><h2>✅ <?= empty($done['backup']) ? 'Import terminé' : 'Sauvegarde restaurée' ?></h2></div>
+      <p><?= (int) $done['added'] ?> opération(s) <?= empty($done['backup']) ? 'ajoutée(s)' : 'restaurée(s)' ?> depuis « <?= e($done['name']) ?> ».</p>
+      <p class="muted"<?= empty($done['backup']) ? '' : ' hidden' ?>>Les catégories ont été devinées : tu peux les corriger depuis le tableau de bord. La prochaine fois, Financity reprendra la même catégorie pour le même libellé.</p>
       <p class="gap-top"><a class="btn primary" href="index.php">Voir mon tableau de bord</a></p>
     </section>
   <?php endif; ?>
@@ -185,8 +213,8 @@ require __DIR__ . '/includes/header.php';
         <input type="hidden" name="do" value="upload">
         <input type="hidden" name="MAX_FILE_SIZE" value="<?= IMP_MAX_BYTES ?>">
         <label class="drop">
-          <input type="file" name="releve" accept=".csv,.ofx,.qfx,.qif,.txt,text/csv" required>
-          <span>📄 Choisir un relevé (.csv, .ofx, .qif)</span>
+          <input type="file" name="releve" accept=".csv,.ofx,.qfx,.qif,.txt,.json,text/csv" required>
+          <span>📄 Choisir un relevé (.csv, .ofx, .qif) ou une sauvegarde Financity</span>
         </label>
         <button class="btn primary">Voir l'aperçu</button>
       </form>
@@ -201,6 +229,7 @@ require __DIR__ . '/includes/header.php';
         <li>Revolut : Compte → Relevé → <b>Excel/CSV</b>.</li>
         <li>Les colonnes, le format des dates et la virgule sont détectés tout seuls ; tu pourras corriger chaque choix.</li>
         <li>Pas de risque de doublon : une opération déjà importée n'est jamais ajoutée deux fois.</li>
+        <li><b>Sauvegarde Financity</b> : le fichier de « Exporter mes données » (ou une ancienne sauvegarde .json) est reconnu et restauré à l'identique.</li>
       </ul>
     </article>
   </section>
@@ -221,6 +250,26 @@ require __DIR__ . '/includes/header.php';
     </section>
   <?php endif; ?>
 
+<?php elseif ($backup_counts): ?>
+  <section class="card glass">
+    <div class="card-head">
+      <h2>💾 Sauvegarde Financity « <?= e($import['name']) ?> »</h2>
+      <span class="badge"><?= $import['format'] === 'csv' ? 'CSV' : 'JSON' ?></span>
+    </div>
+    <div class="chips gap-below">
+      <span class="chip status ok"><?= $backup_counts['new'] ?> opération(s) à ajouter</span>
+      <?php if ($backup_counts['existing']): ?><span class="chip status off"><?= $backup_counts['existing'] ?> déjà présente(s), remise(s) comme dans la sauvegarde</span><?php endif; ?>
+      <?php if ($import['parsed']['goals']): ?><span class="chip status info"><?= count($import['parsed']['goals']) ?> objectif(s)</span><?php endif; ?>
+      <?php if ($import['parsed']['ignored']): ?><span class="chip status off"><?= (int) $import['parsed']['ignored'] ?> ligne(s) illisible(s) ignorée(s)</span><?php endif; ?>
+    </div>
+    <p class="muted">Catégories, étiquettes, « Chaque mois / année », dates de fin et opérations masquées sont repris tels quels.
+      Une opération déjà présente n'est jamais ajoutée en double. Tes autres opérations ne sont pas touchées.</p>
+    <form method="post" class="sheet-actions gap-top">
+      <?= csrf_field() ?>
+      <button class="btn ghost" name="do" value="cancel">Annuler</button>
+      <button class="btn primary" name="do" value="restore">Restaurer <?= count($import['parsed']['transactions']) ?> opération(s)</button>
+    </form>
+  </section>
 <?php else: ?>
   <form method="post" class="form" id="impForm" data-autosubmit>
     <?= csrf_field() ?>

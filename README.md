@@ -57,7 +57,7 @@ Le site garde tout ce que faisait la version GitHub Pages, avec le même design 
 - Opérations mensuelles enregistrées une seule fois, bouton « Arrêter » qui garde l'historique ; un mois qui a déjà son vrai paiement (même libellé) n'est pas compté deux fois
 - Reste à vivre jusqu'à la prochaine bourse, été sans bourse, objectifs d'épargne, simulateur d'investissement, coût en temps
 - Masquer une opération, mode discret, thème clair ou sombre, loupe en verre (`loupe.js`)
-- Export / import JSON
+- Export de toutes ses opérations en CSV (Excel, Numbers), réimportable à l'identique dans « Importer » (les anciennes sauvegardes JSON sont aussi acceptées)
 - Comptes : inscription (avec mail de bienvenue), connexion, modification du profil et du mot de passe, mot de passe oublié (lien par mail), suppression du compte (avec mail)
 - **Import de relevé bancaire** (`importer.php`) : CSV de n'importe quelle banque, OFX et QIF. Le séparateur, la ligne d'en-tête, les colonnes (date, libellé, montant ou débit / crédit), le format des dates et la virgule décimale sont devinés ; l'utilisateur corrige chaque choix avec des listes déroulantes et voit l'aperçu se mettre à jour. Les réglages sont mémorisés par utilisateur et par type de fichier. Doublons évités (identifiant d'import unique, même jour + même montant, opérations « Chaque mois »). Catégorie devinée (libellé déjà connu, sinon mots-clés). Abonnements détectés : même commerçant payé tous les 20 à 45 jours et encore payé récemment ; le dernier paiement devient « Chaque mois »
 - **Donner son avis** (`avis.php`) : note sur 5 étoiles et commentaire, un avis par personne (modifiable), moyenne, nombre de votes, répartition et liste des avis
@@ -126,7 +126,7 @@ Supprimer un utilisateur supprime ses opérations, objectifs et réglages (`ON D
 - 5 essais de connexion ratés pour un email (ou 20 pour une adresse IP) en 15 minutes = blocage 15 minutes
 - En-têtes `X-Frame-Options`, `X-Content-Type-Options` et `Referrer-Policy` sur toutes les pages
 - Noms de catégories et d'étiquettes échappés aussi dans le JavaScript, et refusés s'ils contiennent `< > "`
-- Fichier importé (sauvegarde JSON) revérifié ligne par ligne avant d'être utilisé
+- Sauvegarde importée (CSV ou ancien JSON) revérifiée ligne par ligne côté serveur, avec les mêmes règles que `api.php` ; export CSV protégé contre l'injection de formules Excel
 - Relevé bancaire : 2 Mo et 3000 opérations maximum, extension et contenu vérifiés, fichier jamais enregistré sur le serveur (seulement lu), réglages renvoyés par le formulaire revérifiés
 - Avis et signalements : un seul avis par compte (clé unique), 10 signalements par jour maximum, suppression limitée à ses propres avis / signalements (sauf admin)
 - Mot de passe oublié : jeton aléatoire de 64 caractères, seule son empreinte SHA-256 est en base, valable 1 heure et une seule fois, 3 demandes par heure maximum, même message que le compte existe ou non

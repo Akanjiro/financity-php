@@ -29,8 +29,9 @@ function tools_panel($root, $user)
     $apps = [
         ['avis', 'Avis', 'avis.php', '#ffb300'],
         ['meteo', 'Weather report', 'weather-report.php', '#0a84ff'],
-        ['importer', 'Importer un relevé', 'importer.php', '#30d158'],
-        ['exporter', 'Exporter mes données', 'export.php', '#bf5af2'],
+        ['importer', 'Importer', 'importer.php', '#30d158'],
+        ['exporter', 'Exporter', 'export.php', '#bf5af2'],
+        ['nouveautes', 'Nouveautés', 'nouveautes.php', '#ff375f'],
     ];
     if ($user['role'] === 'admin') {
         $apps[] = ['admin', 'Administration', 'admin/index.php', '#ff9f0a'];

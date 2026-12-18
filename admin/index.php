@@ -41,7 +41,8 @@ $here = 'admin/index.php';
 require __DIR__ . '/../includes/header.php';
 ?>
 <section class="period">
-  <div class="period-text"><h1>Administration</h1><p id="insight">Seuls les comptes avec le rôle « admin » voient cette page.</p></div>
+  <div class="period-text"><h1>Administration</h1><p id="insight">Seuls les comptes avec le rôle « admin » voient cette page.
+    Version du site : <a href="../nouveautes.php"><?= e(FIN_VERSION) ?></a> · PHP <?= e(PHP_VERSION) ?></p></div>
 </section>
 
 <section class="card glass gap-below maintenance-admin">

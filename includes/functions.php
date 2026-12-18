@@ -13,6 +13,7 @@ if (get_included_files()[0] === __FILE__) {
 }
 
 require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/version.php';
 
 // ---------- En-têtes de sécurité ----------
 // - DENY : le site ne peut pas être affiché dans une iframe d'un autre site (clickjacking)
