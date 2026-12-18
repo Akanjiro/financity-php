@@ -13,19 +13,50 @@ if (get_included_files()[0] === __FILE__) {
 }
 
 require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/version.php';
 
 // ---------- En-têtes de sécurité ----------
 // - DENY : le site ne peut pas être affiché dans une iframe d'un autre site (clickjacking)
 // - nosniff : le navigateur ne devine pas le type d'un fichier
 // - same-origin : l'adresse des pages n'est pas envoyée aux autres sites
+// - Content-Security-Policy (v1.3.0) : le navigateur n'exécute QUE nos fichiers JavaScript
+//   (et le seul script écrit dans index.php, grâce à son « nonce », un code aléatoire
+//   différent à chaque page). Même si un pirate arrivait à glisser un <script> dans une page,
+//   il serait bloqué. La page ne peut envoyer des données qu'à notre propre site.
+// - Permissions-Policy : pas de caméra, micro, position... (le site n'en a pas besoin)
+
+// Code aléatoire de la page, à mettre sur un <script> écrit dans la page : <script nonce="...">
+function csp_nonce()
+{
+    static $nonce = null;
+    if ($nonce === null) {
+        $nonce = base64_encode(random_bytes(16));
+    }
+    return $nonce;
+}
+
 if (!headers_sent()) {
+    header_remove('X-Powered-By'); // ne pas annoncer la version de PHP aux curieux
     header('X-Frame-Options: DENY');
     header('X-Content-Type-Options: nosniff');
     header('Referrer-Policy: same-origin');
+    header("Content-Security-Policy: default-src 'self'; script-src 'self' 'nonce-" . csp_nonce() . "'; "
+         . "style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; "
+         . "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+    header('Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()');
+    header('Cross-Origin-Opener-Policy: same-origin');
+    header('Cross-Origin-Resource-Policy: same-origin');
     // en HTTPS : le navigateur refusera ensuite de revenir en HTTP (pendant 6 mois)
     if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
         header('Strict-Transport-Security: max-age=15552000');
     }
+}
+
+// ---------- Compression (v1.2.0) ----------
+// Les pages sont envoyées compressées (gzip) : le tableau de bord, qui contient toutes
+// les opérations, pèse 5 à 10 fois moins lourd à télécharger sur téléphone.
+if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression')) {
+    ini_set('zlib.output_compression', '1');
 }
 
 // ---------- Adresses bizarres ----------
@@ -41,6 +72,10 @@ if (!empty($_SERVER['PATH_INFO']) && substr($_SERVER['SCRIPT_NAME'] ?? '', -4) =
 // ---------- Session ----------
 // Le cookie de session n'est pas lisible en JavaScript (httponly)
 if (session_status() === PHP_SESSION_NONE) {
+    // strict_mode : un identifiant de session inventé (ou volé puis effacé) est refusé ;
+    // only_cookies : jamais d'identifiant de session dans l'adresse de la page
+    ini_set('session.use_strict_mode', '1');
+    ini_set('session.use_only_cookies', '1');
     session_set_cookie_params([
         'lifetime' => 0,
         'path' => '/',
@@ -227,14 +262,23 @@ function site_url()
 }
 
 // ---------- Catégories et étiquettes ----------
-function get_categories()
+// Lues une seule fois par page (v1.2.0) ; $refresh = true après une modification
+function get_categories($refresh = false)
 {
-    return db_all('SELECT * FROM categories ORDER BY type DESC, position, name');
+    static $list = null;
+    if ($list === null || $refresh) {
+        $list = db_all('SELECT * FROM categories ORDER BY type DESC, position, name');
+    }
+    return $list;
 }
 
-function get_tags()
+function get_tags($refresh = false)
 {
-    return db_all('SELECT * FROM tags ORDER BY name');
+    static $list = null;
+    if ($list === null || $refresh) {
+        $list = db_all('SELECT * FROM tags ORDER BY name');
+    }
+    return $list;
 }
 
 // ---------- Tables ajoutées par une mise à jour ----------
@@ -243,7 +287,8 @@ function table_ready($name)
 {
     static $ready = [];
     if (!isset($ready[$name])) {
-        $ready[$name] = (bool) db_one('SELECT 1 AS ok FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?', 's', [$name]);
+        // SHOW TABLES est bien plus rapide que information_schema chez les hébergeurs mutualisés
+        $ready[$name] = (bool) mysqli_num_rows(mysqli_query(db(), "SHOW TABLES LIKE '" . mysqli_real_escape_string(db(), $name) . "'"));
     }
     return $ready[$name];
 }

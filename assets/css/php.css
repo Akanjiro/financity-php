@@ -331,3 +331,4 @@ a.chip.active { background: var(--text); color: var(--bg); }
 .maintenance-banner { margin: 0 0 14px; padding: 10px 16px; border-radius: 14px; font-size: 14px; line-height: 1.4;
   background: rgba(255, 159, 10, .16); border: 1px solid rgba(255, 159, 10, .35); }
 .maintenance-banner a { color: inherit; font-weight: 600; text-decoration: underline; }
+.hp-field { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }

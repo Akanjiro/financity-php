@@ -7,6 +7,8 @@ Cette version reprend le design de la [version GitHub Pages](https://akanjiro.gi
 
 Projet PHP de Développement Web, L2 Informatique (2026/2027).
 
+**Version actuelle : 1.4.0** (journal complet sur la page `nouveautes.php` du site).
+
 ## Installation
 
 Il faut PHP 8 (avec l'extension `mysqli`) et MySQL ou MariaDB : MAMP sur Mac, XAMPP sur Windows.
@@ -57,12 +59,32 @@ Le site garde tout ce que faisait la version GitHub Pages, avec le même design 
 - Opérations mensuelles enregistrées une seule fois, bouton « Arrêter » qui garde l'historique ; un mois qui a déjà son vrai paiement (même libellé) n'est pas compté deux fois
 - Reste à vivre jusqu'à la prochaine bourse, été sans bourse, objectifs d'épargne, simulateur d'investissement, coût en temps
 - Masquer une opération, mode discret, thème clair ou sombre, loupe en verre (`loupe.js`)
-- Export / import JSON
+- Export de toutes ses opérations en CSV (Excel, Numbers), réimportable à l'identique dans « Importer » (les anciennes sauvegardes JSON sont aussi acceptées)
 - Comptes : inscription (avec mail de bienvenue), connexion, modification du profil et du mot de passe, mot de passe oublié (lien par mail), suppression du compte (avec mail)
 - **Import de relevé bancaire** (`importer.php`) : CSV de n'importe quelle banque, OFX et QIF. Le séparateur, la ligne d'en-tête, les colonnes (date, libellé, montant ou débit / crédit), le format des dates et la virgule décimale sont devinés ; l'utilisateur corrige chaque choix avec des listes déroulantes et voit l'aperçu se mettre à jour. Les réglages sont mémorisés par utilisateur et par type de fichier. Doublons évités (identifiant d'import unique, même jour + même montant, opérations « Chaque mois »). Catégorie devinée (libellé déjà connu, sinon mots-clés). Abonnements détectés : même commerçant payé tous les 20 à 45 jours et encore payé récemment ; le dernier paiement devient « Chaque mois »
 - **Donner son avis** (`avis.php`) : note sur 5 étoiles et commentaire, un avis par personne (modifiable), moyenne, nombre de votes, répartition et liste des avis
 - **Weather report** (`weather-report.php`) : les membres signalent un problème et suivent son état ; l'admin le gère dans `admin/weather-report.php` (statut, réponse envoyée par mail, export texte)
 - Administration réservée aux comptes `admin`
+- **Installable comme une appli** (`manifest.json` + `sw.js`) : icône sur l'écran d'accueil, plein écran ; le CSS, le JavaScript et les icônes restent sur l'appareil (jamais les données)
+- **Numéro de version** affiché en bas des pages, et page **Nouveautés** (`nouveautes.php`)
+
+## Numéro de version
+
+Il est défini à un seul endroit : `FIN_VERSION` dans `includes/version.php`, avec le journal des nouveautés juste en dessous.
+
+- chaque optimisation ou nouvelle fonctionnalité : +1 au 2e chiffre (`1.3.0` → `1.4.0`) ;
+- une simple correction de bug : +1 au 3e chiffre (`1.4.0` → `1.4.1`) ;
+- une refonte complète : +1 au 1er chiffre (`2.0.0`).
+
+Le numéro est aussi ajouté à l'adresse du CSS et du JavaScript (`style.css?v=1.4.0`) : **il faut l'augmenter après chaque modification de ces fichiers**, sinon les navigateurs (et l'appli installée) gardent l'ancienne version.
+
+| Version | Contenu |
+|---|---|
+| 1.4.0 | Installable comme une appli, annonce des nouveautés |
+| 1.3.0 | Sécurité : CSP, sessions coupées au changement de mot de passe, limites anti-robots |
+| 1.2.0 | Performances : tableau de bord jusqu'à 10× plus rapide, pages compressées, requêtes regroupées |
+| 1.1.0 | Export CSV réimportable, restauration des sauvegardes (CSV et anciens JSON) |
+| 1.0.0 | Version de départ (15/12/2026) |
 
 ## Comment les données circulent
 
@@ -124,9 +146,13 @@ Supprimer un utilisateur supprime ses opérations, objectifs et réglages (`ON D
 - `api.php` revérifie tout ce qu'envoie le navigateur (montant, date, catégorie, étiquettes)
 - Pages d'administration protégées par le rôle, relu en base à chaque page
 - 5 essais de connexion ratés pour un email (ou 20 pour une adresse IP) en 15 minutes = blocage 15 minutes
-- En-têtes `X-Frame-Options`, `X-Content-Type-Options` et `Referrer-Policy` sur toutes les pages
+- En-têtes `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy` et `Cross-Origin-Resource-Policy` sur toutes les pages, `X-Powered-By` retiré
+- `Content-Security-Policy` : seuls les fichiers JavaScript du site s'exécutent (le seul script écrit dans une page, dans `index.php`, porte un `nonce` aléatoire) ; aucun attribut `onclick` / `onchange`
+- Changer ou réinitialiser son mot de passe déconnecte ses autres sessions (empreinte du mot de passe gardée dans la session) ; session en mode strict, cookies seulement
+- Inscription limitée à 5 comptes par heure et par adresse IP, avec un champ piège invisible pour les robots ; « mot de passe oublié » limité aussi par adresse IP
+- Mot de passe re-haché à la connexion si `password_needs_rehash` le demande
 - Noms de catégories et d'étiquettes échappés aussi dans le JavaScript, et refusés s'ils contiennent `< > "`
-- Fichier importé (sauvegarde JSON) revérifié ligne par ligne avant d'être utilisé
+- Sauvegarde importée (CSV ou ancien JSON) revérifiée ligne par ligne côté serveur, avec les mêmes règles que `api.php` ; export CSV protégé contre l'injection de formules Excel
 - Relevé bancaire : 2 Mo et 3000 opérations maximum, extension et contenu vérifiés, fichier jamais enregistré sur le serveur (seulement lu), réglages renvoyés par le formulaire revérifiés
 - Avis et signalements : un seul avis par compte (clé unique), 10 signalements par jour maximum, suppression limitée à ses propres avis / signalements (sauf admin)
 - Mot de passe oublié : jeton aléatoire de 64 caractères, seule son empreinte SHA-256 est en base, valable 1 heure et une seule fois, 3 demandes par heure maximum, même message que le compte existe ou non
@@ -144,22 +170,26 @@ PHP procédural (mysqli sans objet), pas de POO, pas de npm, pas de moteur de te
 index.php              point d'entrée (accueil visiteur ou tableau de bord)
 install.php            création de la base et du premier admin
 confidentialite.php    mentions légales et politique de confidentialité (RGPD)
-export.php             téléchargement de toutes ses données (RGPD)
+export.php             export de toutes ses opérations en CSV, réimportable (RGPD)
+nouveautes.php         numéro de version et journal des nouveautés
+manifest.json  sw.js   appli installable (icône, fichiers gardés sur l'appareil)
 api.php                enregistrement des modifications (INSERT / UPDATE / DELETE)
 config.example.php     modèle de configuration
 inscription.php  connexion.php  deconnexion.php  compte.php  preferences.php
 mot-de-passe-oublie.php  reinitialiser.php   mot de passe oublié (lien par mail)
-importer.php           import de relevé bancaire (CSV, OFX, QIF) avec aperçu
+importer.php           import de relevé bancaire (CSV, OFX, QIF) avec aperçu, ou restauration d'une sauvegarde
 avis.php               donner son avis (étoiles + commentaire)
 weather-report.php     signaler un problème et suivre son état
 admin/                 index, utilisateurs, catégories, étiquettes, weather-report
 includes/              db, fonctions, auth, données, mail, import (lecture des relevés),
+                       backup (export / restauration), version (numéro + nouveautés),
                        reports (listes du Weather report), haut et bas de page
 assets/css/            style.css (design du site) + php.css (pages PHP)
 assets/js/             tableau de bord, chargé dans cet ordre :
                          donnees.js (données + envoi à api.php), graphiques.js,
                          affichage.js, etudiant.js, evenements.js
-                       + loupe.js (bulle de verre) ; app.js pour les autres pages
+                       + loupe.js (bulle de verre), outils.js, pwa.js ; app.js pour les autres pages
+assets/img/            icônes de l'appli installable
 ```
 
 Réalisé avec l'aide d'une IA (LLM) pour générer et corriger une partie du code.

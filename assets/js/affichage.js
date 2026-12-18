@@ -73,6 +73,7 @@ function buildInsight(cur, prev) {
 }
 
 function render(animated = true) {
+  clearCalcCache(); // on repart de chiffres frais (la date du jour a pu changer, ou les données)
   const { start, end } = getRange(state.view, state.cursor);
   const prevRange = getRange(state.view, shift(state.cursor, state.view, -1));
 
@@ -181,6 +182,12 @@ function tagBadges(t) {
   }).join("")}</em>`;
 }
 
+// Optimisation (v1.2.0) : sur une année, la liste peut contenir des milliers d'opérations.
+// On n'en dessine que LIST_BATCH à la fois ; les suivantes arrivent quand on fait défiler la liste.
+const LIST_BATCH = 60;
+const dayHeadFmt = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+let listState = { items: [], shown: 0, lastDate: "" };
+
 function renderList(list) {
   const q = state.search.toLowerCase();
   const filtered = list.filter((t) =>
@@ -192,16 +199,27 @@ function renderList(list) {
   $("#emptyState").classList.toggle("show", filtered.length === 0);
   $("#demoBtn").style.display = transactions.length === 0 ? "" : "none";
 
+  listState = { items: filtered, shown: 0, lastDate: "" };
+  listObserver.disconnect();
+  $("#txList").innerHTML = "";
+  $("#txList").scrollTop = 0;
+  renderMoreList();
+}
+
+// Ajoute le paquet suivant d'opérations à la fin de la liste
+function renderMoreList() {
+  const { items, shown } = listState;
+  if (shown >= items.length) return;
   let html = "";
-  let lastDate = "";
-  filtered.forEach((t, i) => {
-    if (t.date !== lastDate && state.view !== "day") {
-      lastDate = t.date;
-      html += `<li class="day-head">${parseISO(t.date).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}</li>`;
+  items.slice(shown, shown + LIST_BATCH).forEach((t, k) => {
+    const i = shown + k;
+    if (t.date !== listState.lastDate && state.view !== "day") {
+      listState.lastDate = t.date;
+      html += `<li class="day-head">${dayHeadFmt.format(parseISO(t.date))}</li>`;
     }
     const c = catOf(t.category);
     const sign = t.type === "income" ? "+" : "−";
-    html += `<li class="tx ${t.upcoming ? "upcoming" : ""} ${t.hidden ? "masked" : ""}" data-id="${t.id}" style="--i:${Math.min(i, 15)}">
+    html += `<li class="tx ${t.upcoming ? "upcoming" : ""} ${t.hidden ? "masked" : ""}" data-id="${t.id}" style="--i:${shown ? 0 : Math.min(i, 15)}">
       <div class="tx-icon" style="background:${c.color}22;color:${c.color}">${t.hidden ? LOCK_ICON : catIcon(c)}</div>
       <div class="tx-info">
         <strong>${t.hidden ? "Opération masquée" : escapeHTML(t.label)}</strong>
@@ -215,8 +233,20 @@ function renderList(list) {
       </div>
     </li>`;
   });
-  $("#txList").innerHTML = html;
+  listState.shown = Math.min(shown + LIST_BATCH, items.length);
+  $("#txList").querySelector(".list-more")?.remove();
+  // repère invisible en bas de la liste : quand il devient visible (on a fait défiler), on ajoute la suite
+  if (listState.shown < items.length) html += `<li class="list-more" aria-hidden="true"></li>`;
+  $("#txList").insertAdjacentHTML("beforeend", html);
+  const more = $("#txList").querySelector(".list-more");
+  if (more) listObserver.observe(more);
 }
+const listObserver = new IntersectionObserver((entries) => {
+  if (entries.some((x) => x.isIntersecting)) {
+    entries.forEach((x) => listObserver.unobserve(x.target));
+    renderMoreList();
+  }
+});
 
 // Liste des opérations récurrentes encore actives + prochaine date
 function renderSubscriptions() {

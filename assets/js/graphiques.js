@@ -53,14 +53,22 @@ function shift(date, view, n) {
 // Libellé simplifié pour comparer deux opérations : "OpenAI *ChatGPT" -> "openai chatgpt"
 const labelKey = (label) => String(label).toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, " ").trim();
 
-function getTransactions(start, end, includeFuture = false) {
-  const s = toISO(start), e = toISO(end);
-  const today = toISO(new Date());
-  const list = [];
+/*
+  Optimisation (v1.2.0) : un affichage du tableau de bord demande les mêmes périodes
+  plusieurs fois (totaux, courbe, liste, reste à vivre, simulateur...).
+  On garde donc les résultats en mémoire tant que les données ne changent pas.
+  save() (donnees.js) et render() vident ce cache : jamais de chiffre périmé.
+*/
+let calcCache = { paid: null, results: new Map() };
+function clearCalcCache() {
+  calcCache = { paid: null, results: new Map() };
+}
 
-  // Paiements réels déjà enregistrés, par mois : "expense|openai|2026-11" -> [18.63]
-  // Si une opération "Chaque mois" a déjà son vrai paiement ce mois-là (même libellé,
-  // montant proche), on ne la compte pas une 2e fois.
+// Paiements réels déjà enregistrés, par mois : "expense|openai|2026-11" -> [18.63]
+// Si une opération "Chaque mois" a déjà son vrai paiement ce mois-là (même libellé,
+// montant proche), on ne la compte pas une 2e fois. Calculé une seule fois (cache).
+function paidIndex() {
+  if (calcCache.paid) return calcCache.paid;
   const paid = new Map();
   for (const t of transactions) {
     if (t.recurring) continue;
@@ -68,19 +76,36 @@ function getTransactions(start, end, includeFuture = false) {
     if (!paid.has(key)) paid.set(key, []);
     paid.get(key).push(t.amount);
   }
-  const alreadyPaid = (t, occ) => (paid.get(`${t.type}|${labelKey(t.label)}|${occ.slice(0, 7)}`) || [])
-    .some((a) => Math.abs(a - t.amount) <= 0.25 * t.amount);
+  return (calcCache.paid = paid);
+}
+
+function getTransactions(start, end, includeFuture = false) {
+  const s = toISO(start), e = toISO(end);
+  const today = toISO(new Date());
+  const cacheKey = `${s}|${e}|${includeFuture ? 1 : 0}|${today}`;
+  const cached = calcCache.results.get(cacheKey);
+  if (cached) return cached.slice(); // copie : celui qui appelle peut trier ou filtrer sans abîmer le cache
+
+  const list = [];
+  const paid = paidIndex();
 
   for (const t of transactions) {
     if (!t.recurring) {
       if (t.date >= s && t.date <= e) list.push(t);
       continue;
     }
+    // commence après la période, ou arrêtée avant : rien à fabriquer
+    if (t.date > e || (t.endDate && t.endDate < s)) continue;
 
     const first = parseISO(t.date);
     const day = first.getDate();
     const every = everyOf(t); // 1 = chaque mois, 12 = chaque année
+    const key = labelKey(t.label); // calculé une fois par opération (avant : une fois par mois)
+    const amounts = (occ) => paid.get(`${t.type}|${key}|${occ.slice(0, 7)}`) || [];
+    // on part du 1er mois utile : le début de la période, ou le mois de départ de l'opération
+    // (avant, on partait toujours du début de la période : depuis l'an 2000 pour le simulateur)
     let y = start.getFullYear(), m = start.getMonth();
+    if (t.date > s) { y = first.getFullYear(); m = first.getMonth(); }
 
     // on parcourt chaque mois de la période
     while (new Date(y, m, 1) <= end) {
@@ -93,19 +118,22 @@ function getTransactions(start, end, includeFuture = false) {
       }
       const occ = toISO(payDate(y, m, day));
       const stopped = t.endDate && occ > t.endDate;
+      if (stopped) break; // les mois suivants seront arrêtés aussi
       const future = occ > today && !includeFuture; // pas encore payé -> on ne le compte pas
       // bourse sur 10 mois : pas de versement en juillet (6) et août (7)
       const noBourse = t.category === "bourse" && settings.bourse10 && isSummer(m);
       // occ > t.date : le mois de départ est l'opération elle-même, toujours comptée
-      const duplicate = occ > t.date && alreadyPaid(t, occ);
-      if (occ >= t.date && occ >= s && occ <= e && !stopped && !future && !noBourse && !duplicate) {
+      const duplicate = occ > t.date && amounts(occ).some((a) => Math.abs(a - t.amount) <= 0.25 * t.amount);
+      if (occ >= t.date && occ >= s && occ <= e && !future && !noBourse && !duplicate) {
         list.push({ ...t, date: occ });
       }
       m++;
       if (m > 11) { m = 0; y++; }
     }
   }
-  return list.sort((a, b) => b.date.localeCompare(a.date));
+  list.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  calcCache.results.set(cacheKey, list);
+  return list.slice();
 }
 
 // Additionne revenus / dépenses d'une liste

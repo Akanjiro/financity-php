@@ -67,13 +67,26 @@ function db()
   Exécute une requête préparée.
   $types : une lettre par paramètre (i = entier, d = décimal, s = texte)
   Exemple : db_run('DELETE FROM tags WHERE id = ?', 'i', [$id]);
+
+  Optimisation (v1.2.0) : chaque requête n'est préparée qu'UNE fois par page,
+  puis réutilisée. Un import de 1000 opérations fait 1 préparation au lieu de 1000.
 */
+function db_stmt($sql)
+{
+    static $cache = [];
+    if (!isset($cache[$sql])) {
+        $stmt = mysqli_prepare(db(), $sql);
+        if (!$stmt) {
+            db_fail(mysqli_error(db()) . ' — ' . $sql);
+        }
+        $cache[$sql] = $stmt;
+    }
+    return $cache[$sql];
+}
+
 function db_run($sql, $types = '', $params = [])
 {
-    $stmt = mysqli_prepare(db(), $sql);
-    if (!$stmt) {
-        db_fail(mysqli_error(db()) . ' — ' . $sql);
-    }
+    $stmt = db_stmt($sql);
     if ($types !== '') {
         mysqli_stmt_bind_param($stmt, $types, ...$params);
     }
@@ -89,7 +102,7 @@ function db_all($sql, $types = '', $params = [])
     $stmt = db_run($sql, $types, $params);
     $result = mysqli_stmt_get_result($stmt);
     $rows = mysqli_fetch_all($result, MYSQLI_ASSOC);
-    mysqli_stmt_close($stmt);
+    mysqli_free_result($result);
     return $rows;
 }
 
@@ -119,10 +132,7 @@ function db_try($sql, $types = '', $params = [])
 // INSERT / UPDATE / DELETE : renvoie le nombre de lignes touchées
 function db_exec($sql, $types = '', $params = [])
 {
-    $stmt = db_run($sql, $types, $params);
-    $count = mysqli_stmt_affected_rows($stmt);
-    mysqli_stmt_close($stmt);
-    return $count;
+    return mysqli_stmt_affected_rows(db_run($sql, $types, $params));
 }
 
 // id de la dernière ligne ajoutée

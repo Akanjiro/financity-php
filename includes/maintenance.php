@@ -64,8 +64,8 @@ function maintenance_gate($user)
   <!-- la page se recharge toute seule chaque minute : le site revient dès la fin de la mise à jour -->
   <meta http-equiv="refresh" content="60">
   <title>Maintenance — Financity</title>
-  <link rel="stylesheet" href="<?= $root ?>assets/css/style.css?v=21">
-  <link rel="stylesheet" href="<?= $root ?>assets/css/php.css?v=21">
+  <link rel="stylesheet" href="<?= $root ?>assets/css/style.css?v=<?= FIN_VERSION ?>">
+  <link rel="stylesheet" href="<?= $root ?>assets/css/php.css?v=<?= FIN_VERSION ?>">
 </head>
 <body>
   <div class="bg">

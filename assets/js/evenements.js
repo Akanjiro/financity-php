@@ -143,35 +143,8 @@ new IntersectionObserver((entries, observer) => {
   }
 }, { threshold: 0.3 }).observe($(".sim-card"));
 
-// --- Réglages, export / import
+// --- Réglages (l'export et l'import se font sur export.php et importer.php)
 $("#settingsForm").addEventListener("submit", submitSettings);
-
-$("#exportBtn").onclick = () => {
-  const blob = new Blob([JSON.stringify(backupData(), null, 2)], { type: "application/json" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = `financity-${toISO(new Date())}.json`;
-  a.click();
-  URL.revokeObjectURL(a.href);
-  toast("Sauvegarde téléchargée ✓");
-};
-
-$("#importBtn").onclick = () => $("#importInput").click();
-$("#importInput").addEventListener("change", (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = () => {
-    try {
-      applyBackup(JSON.parse(reader.result));
-      toast("Sauvegarde importée ✓");
-    } catch {
-      toast("Fichier invalide ✕");
-    }
-  };
-  reader.readAsText(file);
-  e.target.value = "";
-});
 
 $("#resetBtn").onclick = () => {
   if (!confirm("Effacer toutes les opérations et les objectifs ? (pense à exporter avant)")) return;
@@ -256,3 +229,12 @@ document.querySelectorAll("#viewSwitch button").forEach((b) => b.classList.toggl
 movePill($("#viewSwitch"));
 applyPrivacy(document.body.classList.contains("privacy"));
 render();
+
+// --- Nouvelle version du site (v1.4.0) : un petit message, une seule fois par version
+try {
+  const seen = localStorage.getItem("fin_version");
+  if (seen !== window.FINANCITY.version) {
+    if (seen) setTimeout(() => toast(`✨ Financity ${window.FINANCITY.version} : du nouveau`, () => { location.href = "nouveautes.php"; }, "Voir", 7000), 1200);
+    localStorage.setItem("fin_version", window.FINANCITY.version);
+  }
+} catch (e) { /* navigation privée : pas de mémoire locale, pas grave */ }

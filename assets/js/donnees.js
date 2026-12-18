@@ -62,6 +62,7 @@ let syncing = false;
 let unsaved = false;    // une modification attend d'être envoyée
 
 function save() {
+  clearCalcCache(); // les données ont changé : les calculs gardés en mémoire sont à refaire
   clearTimeout(syncTimer);
   unsaved = true;
   // on attend 0,3 s : plusieurs changements d'affilée = un seul envoi

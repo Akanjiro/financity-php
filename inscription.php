@@ -21,7 +21,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $password = $_POST['password'] ?? '';
     $confirm = $_POST['confirm'] ?? '';
 
+    // v1.3.0 : 5 comptes par heure maximum depuis une même adresse IP (contre les robots),
+    // et un champ « site web » invisible : un humain le laisse vide, un robot le remplit
+    if (($_POST['site_web'] ?? '') !== '') {
+        http_response_code(400);
+        exit;
+    }
     $errors = array_values(array_filter([
+        throttle_blocked('inscription', 5, 60) ? 'Trop de comptes créés depuis cette connexion. Réessaie dans une heure.' : '',
         check_username($form['username']),
         check_email($form['email']),
         check_new_password($password, $confirm),
@@ -40,7 +47,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
     if (!$errors) {
-        login_user(db_last_id());
+        $new_id = db_last_id(); // à lire tout de suite, avant toute autre requête INSERT
+        throttle_hit('inscription');
+        login_user($new_id);
         set_pref('fin_email', $form['email']);
 
         if (mail_welcome($form)) {
@@ -82,6 +91,8 @@ require __DIR__ . '/includes/header.php';
       <input type="checkbox" name="rgpd" value="1" required>
       <span>J'accepte la <a href="confidentialite.php" target="_blank">politique de confidentialité</a>.</span>
     </label>
+    <!-- piège à robots : caché aux humains (voir plus haut) -->
+    <input type="text" name="site_web" value="" tabindex="-1" autocomplete="off" aria-hidden="true" class="hp-field">
     <button class="btn primary">Créer mon compte</button>
   </form>
   <p class="muted center">Déjà inscrit ? <a href="connexion.php">Se connecter</a></p>

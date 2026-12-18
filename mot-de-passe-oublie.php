@@ -8,7 +8,7 @@
    - même message que le compte existe ou non (on ne révèle pas qui est inscrit)
    - le jeton du lien est aléatoire (random_bytes) ; la base ne garde
      que son empreinte SHA-256 : même avec la base, on ne peut pas s'en servir
-   - 3 demandes maximum par heure et par compte
+   - 3 demandes maximum par heure et par compte, 10 par heure depuis une même adresse IP
    ========================================================= */
 
 require_once __DIR__ . '/includes/auth.php';
@@ -28,7 +28,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email = trim($_POST['email'] ?? '');
     $user = check_email($email) === '' ? db_one('SELECT id, username, email FROM users WHERE email = ?', 's', [$email]) : null;
 
-    if ($user) {
+    // v1.3.0 : limite par adresse IP (sinon on pourrait inonder de mails toutes les adresses connues)
+    $ip_ok = !throttle_blocked('mot-de-passe', 10, 60);
+    throttle_hit('mot-de-passe');
+    if ($user && $ip_ok) {
         db_exec('DELETE FROM password_resets WHERE expires_at < NOW()');
         $recent = db_one('SELECT COUNT(*) AS n FROM password_resets WHERE user_id = ?', 'i', [$user['id']])['n'];
         if ($recent < RESET_MAX_PER_HOUR) {

@@ -147,12 +147,12 @@ require __DIR__ . '/includes/header.php';
               <?= e($_COOKIE[$name]) ?>
             <?php endif; ?>
             <?php if ($p['values'] !== null): ?>
-              <form method="post" action="preferences.php" class="inline">
+              <form method="post" action="preferences.php" class="inline" data-autosubmit>
                 <?= csrf_field() ?>
                 <input type="hidden" name="action" value="set">
                 <input type="hidden" name="name" value="<?= e($name) ?>">
                 <input type="hidden" name="retour" value="compte.php">
-                <select name="value" onchange="this.form.submit()">
+                <select name="value">
                   <?php foreach ($p['values'] as $v): ?>
                     <option value="<?= e($v) ?>" <?= pref($name) === $v ? 'selected' : '' ?>><?= e($v) ?></option>
                   <?php endforeach; ?>
@@ -180,7 +180,8 @@ require __DIR__ . '/includes/header.php';
 
 <section class="card glass">
   <div class="card-head"><h2>Mes données</h2></div>
-  <p class="muted gap-below">Télécharge tout ce que Financity garde sur toi (compte, opérations, étiquettes, objectifs, réglages) dans un fichier JSON.</p>
+  <p class="muted gap-below">Télécharge toutes tes opérations (catégories, étiquettes, « Chaque mois », dates de fin) dans un fichier CSV, lisible dans Excel ou Numbers.
+    C'est aussi ta sauvegarde : <a href="importer.php">Importer</a> le restaure à l'identique. Ton profil est affiché plus haut sur cette page.</p>
   <a class="btn" href="export.php">Télécharger mes données</a>
 </section>
 

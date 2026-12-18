@@ -61,6 +61,7 @@ $data['tags'] = tags_for_js();
 $data['lock'] = icon_svg('cadenas'); // icône des opérations masquées
 $data['view'] = $vues[pref('fin_vue')];
 $data['csrf'] = csrf_token();
+$data['version'] = FIN_VERSION;
 $json = json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE);
 
 $theme = pref('fin_theme');
@@ -76,8 +77,11 @@ $discret = pref('fin_discret') === '1';
   <meta name="darkreader-lock">
   <meta name="color-scheme" content="dark light">
   <title>Financity — Gestion de budget étudiant</title>
-  <link rel="stylesheet" href="assets/css/style.css?v=21">
-  <link rel="stylesheet" href="assets/css/php.css?v=21">
+  <link rel="stylesheet" href="assets/css/style.css?v=<?= FIN_VERSION ?>">
+  <link rel="stylesheet" href="assets/css/php.css?v=<?= FIN_VERSION ?>">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#1c1c2e">
+  <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%231c1c2e'/%3E%3Ccircle cx='11' cy='11' r='3.5' fill='%23ff9f0a'/%3E%3Crect x='6' y='25' width='5.5' height='9' rx='1.2' fill='%235e5ce6'/%3E%3Crect x='13.5' y='20' width='5.5' height='14' rx='1.2' fill='%236e7cf5'/%3E%3Crect x='21' y='15' width='5.5' height='19' rx='1.2' fill='%230a84ff'/%3E%3Crect x='28.5' y='9' width='5.5' height='25' rx='1.2' fill='%2330b0f0'/%3E%3C/svg%3E">
 </head>
 <body class="<?= $discret ? 'privacy' : '' ?>">
@@ -118,7 +122,7 @@ $discret = pref('fin_discret') === '1';
       <button class="icon-btn" id="privacyBtn" title="Masquer les montants" aria-label="Masquer les montants">👁️</button>
       <button class="icon-btn" id="settingsBtn" title="Réglages" aria-label="Réglages">⚙️</button>
       <button class="icon-btn" id="themeBtn" title="Changer de thème" aria-label="Changer de thème">☀️</button>
-      <button class="icon-btn" id="accountBtn" title="Mon compte (<?= e($user['username']) ?>)" aria-label="Mon compte" onclick="location.href='compte.php'">👤</button>
+      <a class="icon-btn" id="accountBtn" href="compte.php" title="Mon compte (<?= e($user['username']) ?>)" aria-label="Mon compte">👤</a>
       <?= tools_button() ?>
     </div>
   </header>
@@ -278,14 +282,13 @@ $discret = pref('fin_discret') === '1';
     </section>
 
     <footer class="footer">
-      <button class="link-btn" id="exportBtn">Exporter</button>
-      <button class="link-btn" id="importBtn">Importer</button>
-      <input type="file" id="importInput" accept=".json,application/json" hidden>
+      <a class="link-btn" href="export.php" title="Toutes tes opérations dans un fichier CSV (Excel), réimportable">Exporter</a>
+      <a class="link-btn" href="importer.php" title="Relevé bancaire ou sauvegarde Financity">Importer</a>
       <button class="link-btn danger" id="resetBtn">Tout effacer</button>
-      <a class="link-btn" href="importer.php">Importer un relevé</a>
       <a class="link-btn" href="avis.php">Donner son avis</a>
       <a class="link-btn" href="weather-report.php">Weather report</a>
       <a class="link-btn" href="confidentialite.php">Confidentialité</a>
+      <a class="link-btn" href="nouveautes.php" title="Nouveautés de cette version">v<?= FIN_VERSION ?></a>
       <form method="post" action="deconnexion.php" class="inline">
         <?= csrf_field() ?>
         <button class="link-btn">Se déconnecter</button>
@@ -384,7 +387,7 @@ $discret = pref('fin_discret') === '1';
 
       <div class="backup-box">
         <strong>💾 Sauvegarde</strong>
-        <p>Tes opérations sont enregistrées dans la base de données à chaque modification. Pour garder une copie sur ton ordinateur, utilise « Exporter » en bas de la page.</p>
+        <p>Tes opérations sont enregistrées dans la base de données à chaque modification. Pour garder une copie sur ton ordinateur, utilise « Exporter » en bas de la page : un fichier CSV (lisible dans Excel) que « Importer » sait restaurer.</p>
       </div>
       <div class="sheet-actions">
         <button type="button" class="btn ghost" data-close>Annuler</button>
@@ -397,14 +400,15 @@ $discret = pref('fin_discret') === '1';
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <!-- Données de l'utilisateur, lues dans MySQL par PHP -->
-  <script>window.FINANCITY = <?= $json ?>;</script>
+  <script nonce="<?= csp_nonce() ?>">window.FINANCITY = <?= $json ?>;</script>
   <!-- JavaScript du tableau de bord (fait main, sans librairie), dans cet ordre -->
-  <script src="assets/js/donnees.js?v=21"></script>
-  <script src="assets/js/graphiques.js?v=21"></script>
-  <script src="assets/js/affichage.js?v=21"></script>
-  <script src="assets/js/etudiant.js?v=21"></script>
-  <script src="assets/js/evenements.js?v=21"></script>
-  <script src="assets/js/outils.js?v=21"></script>
-  <script src="assets/js/loupe.js?v=21"></script>
+  <script defer src="assets/js/donnees.js?v=<?= FIN_VERSION ?>"></script>
+  <script defer src="assets/js/graphiques.js?v=<?= FIN_VERSION ?>"></script>
+  <script defer src="assets/js/affichage.js?v=<?= FIN_VERSION ?>"></script>
+  <script defer src="assets/js/etudiant.js?v=<?= FIN_VERSION ?>"></script>
+  <script defer src="assets/js/evenements.js?v=<?= FIN_VERSION ?>"></script>
+  <script defer src="assets/js/outils.js?v=<?= FIN_VERSION ?>"></script>
+  <script defer src="assets/js/loupe.js?v=<?= FIN_VERSION ?>"></script>
+  <script defer src="assets/js/pwa.js?v=<?= FIN_VERSION ?>"></script>
 </body>
 </html>

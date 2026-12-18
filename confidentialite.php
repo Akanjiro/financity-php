@@ -59,6 +59,9 @@ require __DIR__ . '/includes/header.php';
     <?php endforeach; ?>
   </ul>
   <p>Tu peux les voir, les modifier ou les supprimer dans <a href="compte.php">Mon compte</a>.</p>
+  <p>Le navigateur garde aussi, sur ton appareil : les fichiers du site (CSS, JavaScript, icônes) pour l'ouvrir plus vite et
+    pouvoir l'installer comme une appli, et le numéro de la dernière version que tu as vue (pour t'annoncer les nouveautés).
+    Aucune de tes données n'y est gardée.</p>
 
   <h2>Tes droits</h2>
   <ul>
