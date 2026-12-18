@@ -69,11 +69,7 @@ function client_ip()
 // (install.php pas relancé après la mise à jour), on ne bloque rien au lieu de planter.
 function login_limit_ready()
 {
-    static $ready = null;
-    if ($ready === null) {
-        $ready = (bool) db_one("SHOW TABLES LIKE 'login_attempts'");
-    }
-    return $ready;
+    return table_ready('login_attempts');
 }
 
 function login_blocked($email)

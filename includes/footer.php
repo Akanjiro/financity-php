@@ -9,9 +9,9 @@
     <a href="<?= $root ?>nouveautes.php" title="Nouveautés de cette version">v<?= FIN_VERSION ?></a>
   </footer>
 
-  <script src="<?= $root ?>assets/js/app.js?v=<?= FIN_VERSION ?>"></script>
-  <script src="<?= $root ?>assets/js/outils.js?v=<?= FIN_VERSION ?>"></script>
+  <script defer src="<?= $root ?>assets/js/app.js?v=<?= FIN_VERSION ?>"></script>
+  <script defer src="<?= $root ?>assets/js/outils.js?v=<?= FIN_VERSION ?>"></script>
   <!-- bulle de verre (même fichier que le tableau de bord) -->
-  <script src="<?= $root ?>assets/js/loupe.js?v=<?= FIN_VERSION ?>"></script>
+  <script defer src="<?= $root ?>assets/js/loupe.js?v=<?= FIN_VERSION ?>"></script>
 </body>
 </html>

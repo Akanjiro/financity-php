@@ -853,3 +853,4 @@ input[type=range] { width: 100%; accent-color: var(--blue); cursor: pointer; }
 .goal { transition: background .2s, transform .3s var(--ease); }
 .goal.glide-hover, .sub.glide-hover { transform: scale(1.02); background: var(--hover); }
 #tagPick, #emojiPick, #goalsList, #subsList { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.list-more { height: 1px; list-style: none; }

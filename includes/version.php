@@ -20,11 +20,20 @@ if (get_included_files()[0] === __FILE__) {
     exit;
 }
 
-const FIN_VERSION = '1.1.0';
+const FIN_VERSION = '1.2.0';
 
 function fin_versions()
 {
     return [
+        ['1.2.0', '2026-12-18', 'Plus rapide', [
+            'Tableau de bord jusqu\'à 10 fois plus rapide sur une année chargée (300 ms -> 30 ms pour 3 000 opérations), 2 fois plus rapide sur un jour ou un mois.',
+            'Les calculs (totaux, courbe, reste à vivre, simulateur) sont gardés en mémoire au lieu d\'être refaits 15 fois à chaque affichage.',
+            'Les opérations « Chaque mois » ne sont plus recalculées depuis l\'an 2000 pour le simulateur.',
+            'La liste des opérations s\'affiche par paquets de 60 : les suivantes arrivent quand on fait défiler.',
+            'Pages envoyées compressées (gzip) : le tableau de bord pèse environ 10 fois moins lourd à télécharger.',
+            'JavaScript chargé sans bloquer l\'affichage de la page (defer).',
+            'Base de données : une requête au lieu de deux pour enregistrer une opération, étiquettes enregistrées en une fois, requêtes préparées réutilisées (imports plus rapides), catégories lues une seule fois par page.',
+        ]],
         ['1.1.0', '2026-12-18', 'Export réimportable', [
             '« Exporter mes données » donne maintenant un fichier CSV (lisible dans Excel ou Numbers) au lieu d\'un fichier JSON.',
             '« Importer » reconnaît ce fichier et le restaure à l\'identique : catégories, étiquettes, « Chaque mois / année », dates de fin, opérations masquées.',

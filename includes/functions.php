@@ -29,6 +29,13 @@ if (!headers_sent()) {
     }
 }
 
+// ---------- Compression (v1.2.0) ----------
+// Les pages sont envoyées compressées (gzip) : le tableau de bord, qui contient toutes
+// les opérations, pèse 5 à 10 fois moins lourd à télécharger sur téléphone.
+if (!headers_sent() && extension_loaded('zlib') && !ini_get('zlib.output_compression')) {
+    ini_set('zlib.output_compression', '1');
+}
+
 // ---------- Adresses bizarres ----------
 // "index.php/admin" ou "connexion.php/x/y" : le serveur ouvre quand même index.php, mais
 // le navigateur cherche alors le CSS dans "index.php/admin/assets/..." et la page s'affiche
@@ -228,14 +235,23 @@ function site_url()
 }
 
 // ---------- Catégories et étiquettes ----------
-function get_categories()
+// Lues une seule fois par page (v1.2.0) ; $refresh = true après une modification
+function get_categories($refresh = false)
 {
-    return db_all('SELECT * FROM categories ORDER BY type DESC, position, name');
+    static $list = null;
+    if ($list === null || $refresh) {
+        $list = db_all('SELECT * FROM categories ORDER BY type DESC, position, name');
+    }
+    return $list;
 }
 
-function get_tags()
+function get_tags($refresh = false)
 {
-    return db_all('SELECT * FROM tags ORDER BY name');
+    static $list = null;
+    if ($list === null || $refresh) {
+        $list = db_all('SELECT * FROM tags ORDER BY name');
+    }
+    return $list;
 }
 
 // ---------- Tables ajoutées par une mise à jour ----------
@@ -244,7 +260,8 @@ function table_ready($name)
 {
     static $ready = [];
     if (!isset($ready[$name])) {
-        $ready[$name] = (bool) db_one('SELECT 1 AS ok FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?', 's', [$name]);
+        // SHOW TABLES est bien plus rapide que information_schema chez les hébergeurs mutualisés
+        $ready[$name] = (bool) mysqli_num_rows(mysqli_query(db(), "SHOW TABLES LIKE '" . mysqli_real_escape_string(db(), $name) . "'"));
     }
     return $ready[$name];
 }

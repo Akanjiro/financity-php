@@ -398,12 +398,12 @@ $discret = pref('fin_discret') === '1';
   <!-- Données de l'utilisateur, lues dans MySQL par PHP -->
   <script>window.FINANCITY = <?= $json ?>;</script>
   <!-- JavaScript du tableau de bord (fait main, sans librairie), dans cet ordre -->
-  <script src="assets/js/donnees.js?v=<?= FIN_VERSION ?>"></script>
-  <script src="assets/js/graphiques.js?v=<?= FIN_VERSION ?>"></script>
-  <script src="assets/js/affichage.js?v=<?= FIN_VERSION ?>"></script>
-  <script src="assets/js/etudiant.js?v=<?= FIN_VERSION ?>"></script>
-  <script src="assets/js/evenements.js?v=<?= FIN_VERSION ?>"></script>
-  <script src="assets/js/outils.js?v=<?= FIN_VERSION ?>"></script>
-  <script src="assets/js/loupe.js?v=<?= FIN_VERSION ?>"></script>
+  <script defer src="assets/js/donnees.js?v=<?= FIN_VERSION ?>"></script>
+  <script defer src="assets/js/graphiques.js?v=<?= FIN_VERSION ?>"></script>
+  <script defer src="assets/js/affichage.js?v=<?= FIN_VERSION ?>"></script>
+  <script defer src="assets/js/etudiant.js?v=<?= FIN_VERSION ?>"></script>
+  <script defer src="assets/js/evenements.js?v=<?= FIN_VERSION ?>"></script>
+  <script defer src="assets/js/outils.js?v=<?= FIN_VERSION ?>"></script>
+  <script defer src="assets/js/loupe.js?v=<?= FIN_VERSION ?>"></script>
 </body>
 </html>

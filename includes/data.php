@@ -150,25 +150,26 @@ function clean_goal($g)
 
 /* ---------- Écriture : un INSERT, UPDATE ou DELETE par élément ---------- */
 
-// Ajoute l'opération, ou la modifie si elle existe déjà (même identifiant)
+// Ajoute l'opération, ou la modifie si elle existe déjà (même identifiant).
+// v1.2.0 : une seule requête (INSERT ... ON DUPLICATE KEY UPDATE, grâce à la clé unique user_id + uid)
+// au lieu de SELECT puis INSERT ou UPDATE ; LAST_INSERT_ID(id) renvoie le numéro dans les deux cas.
 function save_transaction($user_id, $t)
 {
-    $row = db_one('SELECT id FROM transactions WHERE user_id = ? AND uid = ?', 'is', [$user_id, $t['uid']]);
-    if ($row) {
-        $id = (int) $row['id'];
-        db_exec('UPDATE transactions SET category_id = ?, label = ?, amount = ?, date = ?, recurring = ?, end_date = ?, hidden = ?
-                 WHERE id = ?', 'isdsisii',
-            [$t['category_id'], $t['label'], $t['amount'], $t['date'], $t['recurring'], $t['end_date'], $t['hidden'], $id]);
-        db_exec('DELETE FROM transaction_tag WHERE transaction_id = ?', 'i', [$id]);
-    } else {
-        db_exec('INSERT INTO transactions (user_id, uid, category_id, label, amount, date, recurring, end_date, hidden)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', 'isisdsisi',
-            [$user_id, $t['uid'], $t['category_id'], $t['label'], $t['amount'], $t['date'], $t['recurring'], $t['end_date'], $t['hidden']]);
-        $id = db_last_id();
-    }
-    // étiquettes : une ligne par lien dans la table de liaison
-    foreach ($t['tags'] as $tag_id) {
-        db_exec('INSERT INTO transaction_tag (transaction_id, tag_id) VALUES (?, ?)', 'ii', [$id, $tag_id]);
+    db_exec('INSERT INTO transactions (user_id, uid, category_id, label, amount, date, recurring, end_date, hidden)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), category_id = VALUES(category_id), label = VALUES(label),
+               amount = VALUES(amount), date = VALUES(date), recurring = VALUES(recurring),
+               end_date = VALUES(end_date), hidden = VALUES(hidden)', 'isisdsisi',
+        [$user_id, $t['uid'], $t['category_id'], $t['label'], $t['amount'], $t['date'], $t['recurring'], $t['end_date'], $t['hidden']]);
+    $id = db_last_id();
+    // étiquettes : une ligne par lien dans la table de liaison (toutes en une requête)
+    db_exec('DELETE FROM transaction_tag WHERE transaction_id = ?', 'i', [$id]);
+    if ($t['tags']) {
+        $tags = array_map('intval', $t['tags']);
+        db_exec('INSERT INTO transaction_tag (transaction_id, tag_id) VALUES ' . implode(', ', array_fill(0, count($tags), '(?, ?)')),
+            str_repeat('ii', count($tags)), array_merge(...array_map(function ($tag) use ($id) {
+                return [$id, $tag];
+            }, $tags)));
     }
 }
 
@@ -180,14 +181,10 @@ function delete_transaction($user_id, $uid)
 
 function save_goal($user_id, $g)
 {
-    $row = db_one('SELECT id FROM goals WHERE user_id = ? AND uid = ?', 'is', [$user_id, $g['uid']]);
-    if ($row) {
-        db_exec('UPDATE goals SET emoji = ?, name = ?, target = ?, saved = ?, monthly = ? WHERE id = ?', 'ssdddi',
-            [$g['emoji'], $g['name'], $g['target'], $g['saved'], $g['monthly'], $row['id']]);
-    } else {
-        db_exec('INSERT INTO goals (user_id, uid, emoji, name, target, saved, monthly) VALUES (?, ?, ?, ?, ?, ?, ?)', 'isssddd',
-            [$user_id, $g['uid'], $g['emoji'], $g['name'], $g['target'], $g['saved'], $g['monthly']]);
-    }
+    db_exec('INSERT INTO goals (user_id, uid, emoji, name, target, saved, monthly) VALUES (?, ?, ?, ?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE emoji = VALUES(emoji), name = VALUES(name), target = VALUES(target),
+               saved = VALUES(saved), monthly = VALUES(monthly)', 'isssddd',
+        [$user_id, $g['uid'], $g['emoji'], $g['name'], $g['target'], $g['saved'], $g['monthly']]);
 }
 
 function delete_goal($user_id, $uid)
