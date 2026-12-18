@@ -60,7 +60,7 @@ mysqli_begin_transaction(db());
 // une liste reçue doit être un tableau, sinon on l'ignore
 function as_list($value)
 {
-    return is_array($value) ? $value : [];
+    return is_array($value) ? array_slice($value, 0, 5000) : []; // 5000 éléments maximum par envoi
 }
 
 // ---------- Opérations ----------

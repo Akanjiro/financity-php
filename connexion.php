@@ -36,6 +36,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     if (!$error) {
         login_succeeded($email);
+        // le réglage de sécurité de PHP a été renforcé depuis la création du mot de passe : on refait le hash
+        if (password_needs_rehash($user['password_hash'], PASSWORD_DEFAULT)) {
+            db_exec('UPDATE users SET password_hash = ? WHERE id = ?', 'si', [password_hash($password, PASSWORD_DEFAULT), $user['id']]);
+        }
         login_user($user['id']);
         if ($remember) {
             set_pref('fin_email', $email);     // ajout / modification du cookie

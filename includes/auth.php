@@ -21,9 +21,20 @@ function current_user()
     if ($user === false) {
         $user = null;
         if (!empty($_SESSION['user_id'])) {
-            $user = db_one('SELECT id, username, email, role, created_at FROM users WHERE id = ?', 'i', [$_SESSION['user_id']]);
+            $user = db_one('SELECT id, username, email, role, created_at, password_hash FROM users WHERE id = ?', 'i', [$_SESSION['user_id']]);
+            if ($user) {
+                // v1.3.0 : si le mot de passe a changé depuis la connexion (sur un autre appareil,
+                // ou par « mot de passe oublié »), cette session n'est plus valable
+                $print = session_print($user['password_hash']);
+                unset($user['password_hash']); // le hash ne sort jamais de cette fonction
+                if (!isset($_SESSION['pw'])) {
+                    $_SESSION['pw'] = $print; // session ouverte avant la v1.3.0
+                } elseif (!hash_equals($_SESSION['pw'], $print)) {
+                    $user = null;
+                }
+            }
             if (!$user) {
-                unset($_SESSION['user_id']); // compte supprimé entre-temps
+                unset($_SESSION['user_id'], $_SESSION['pw']); // compte supprimé ou mot de passe changé entre-temps
             }
         }
     }
@@ -36,10 +47,18 @@ function is_admin()
     return $user && $user['role'] === 'admin';
 }
 
+// Empreinte du mot de passe gardée dans la session (jamais le hash lui-même)
+function session_print($password_hash)
+{
+    return substr(hash('sha256', 'session|' . $password_hash), 0, 32);
+}
+
 function login_user($user_id)
 {
     session_regenerate_id(true); // nouvel identifiant de session : évite le vol de session
     $_SESSION['user_id'] = (int) $user_id;
+    $row = db_one('SELECT password_hash FROM users WHERE id = ?', 'i', [$user_id]);
+    $_SESSION['pw'] = session_print($row['password_hash'] ?? '');
 }
 
 function logout_user()
@@ -77,11 +96,11 @@ function login_blocked($email)
     if (!login_limit_ready()) {
         return false;
     }
-    $row = db_one('SELECT
+    $row = db_one("SELECT
             SUM(email = ?) AS by_email,
-            SUM(ip = ?) AS by_ip
+            SUM(ip = ? AND email NOT LIKE '~%') AS by_ip
         FROM login_attempts
-        WHERE attempted_at > NOW() - INTERVAL ' . LOGIN_WINDOW_MIN . ' MINUTE AND (email = ? OR ip = ?)',
+        WHERE attempted_at > NOW() - INTERVAL " . LOGIN_WINDOW_MIN . " MINUTE AND (email = ? OR ip = ?)",
         'ssss', [$email, client_ip(), $email, client_ip()]);
     return (int) $row['by_email'] >= LOGIN_MAX_EMAIL || (int) $row['by_ip'] >= LOGIN_MAX_IP;
 }
@@ -94,6 +113,27 @@ function login_failed($email)
     db_exec('INSERT INTO login_attempts (email, ip) VALUES (?, ?)', 'ss', [mb_substr($email, 0, 190), client_ip()]);
     // ménage : on ne garde pas les vieux essais
     db_exec('DELETE FROM login_attempts WHERE attempted_at < NOW() - INTERVAL 1 DAY');
+}
+
+// ---------- Limite pour d'autres actions (v1.3.0) ----------
+// Même table que les essais de connexion, avec un nom d'action qui commence par « ~ »
+// (ce ne peut pas être un email). Ex : 5 inscriptions par heure depuis une même adresse IP.
+function throttle_blocked($action, $max, $minutes)
+{
+    if (!login_limit_ready()) {
+        return false;
+    }
+    $row = db_one('SELECT COUNT(*) AS n FROM login_attempts
+                   WHERE email = ? AND ip = ? AND attempted_at > NOW() - INTERVAL ' . (int) $minutes . ' MINUTE',
+        'ss', ['~' . $action, client_ip()]);
+    return (int) $row['n'] >= $max;
+}
+
+function throttle_hit($action)
+{
+    if (login_limit_ready()) {
+        db_exec('INSERT INTO login_attempts (email, ip) VALUES (?, ?)', 'ss', ['~' . $action, client_ip()]);
+    }
 }
 
 function login_succeeded($email)

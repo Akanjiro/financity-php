@@ -124,7 +124,11 @@ Supprimer un utilisateur supprime ses opérations, objectifs et réglages (`ON D
 - `api.php` revérifie tout ce qu'envoie le navigateur (montant, date, catégorie, étiquettes)
 - Pages d'administration protégées par le rôle, relu en base à chaque page
 - 5 essais de connexion ratés pour un email (ou 20 pour une adresse IP) en 15 minutes = blocage 15 minutes
-- En-têtes `X-Frame-Options`, `X-Content-Type-Options` et `Referrer-Policy` sur toutes les pages
+- En-têtes `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy` et `Cross-Origin-Resource-Policy` sur toutes les pages, `X-Powered-By` retiré
+- `Content-Security-Policy` : seuls les fichiers JavaScript du site s'exécutent (le seul script écrit dans une page, dans `index.php`, porte un `nonce` aléatoire) ; aucun attribut `onclick` / `onchange`
+- Changer ou réinitialiser son mot de passe déconnecte ses autres sessions (empreinte du mot de passe gardée dans la session) ; session en mode strict, cookies seulement
+- Inscription limitée à 5 comptes par heure et par adresse IP, avec un champ piège invisible pour les robots ; « mot de passe oublié » limité aussi par adresse IP
+- Mot de passe re-haché à la connexion si `password_needs_rehash` le demande
 - Noms de catégories et d'étiquettes échappés aussi dans le JavaScript, et refusés s'ils contiennent `< > "`
 - Sauvegarde importée (CSV ou ancien JSON) revérifiée ligne par ligne côté serveur, avec les mêmes règles que `api.php` ; export CSV protégé contre l'injection de formules Excel
 - Relevé bancaire : 2 Mo et 3000 opérations maximum, extension et contenu vérifiés, fichier jamais enregistré sur le serveur (seulement lu), réglages renvoyés par le formulaire revérifiés

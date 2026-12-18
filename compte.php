@@ -147,12 +147,12 @@ require __DIR__ . '/includes/header.php';
               <?= e($_COOKIE[$name]) ?>
             <?php endif; ?>
             <?php if ($p['values'] !== null): ?>
-              <form method="post" action="preferences.php" class="inline">
+              <form method="post" action="preferences.php" class="inline" data-autosubmit>
                 <?= csrf_field() ?>
                 <input type="hidden" name="action" value="set">
                 <input type="hidden" name="name" value="<?= e($name) ?>">
                 <input type="hidden" name="retour" value="compte.php">
-                <select name="value" onchange="this.form.submit()">
+                <select name="value">
                   <?php foreach ($p['values'] as $v): ?>
                     <option value="<?= e($v) ?>" <?= pref($name) === $v ? 'selected' : '' ?>><?= e($v) ?></option>
                   <?php endforeach; ?>

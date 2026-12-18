@@ -19,10 +19,33 @@ require_once __DIR__ . '/version.php';
 // - DENY : le site ne peut pas être affiché dans une iframe d'un autre site (clickjacking)
 // - nosniff : le navigateur ne devine pas le type d'un fichier
 // - same-origin : l'adresse des pages n'est pas envoyée aux autres sites
+// - Content-Security-Policy (v1.3.0) : le navigateur n'exécute QUE nos fichiers JavaScript
+//   (et le seul script écrit dans index.php, grâce à son « nonce », un code aléatoire
+//   différent à chaque page). Même si un pirate arrivait à glisser un <script> dans une page,
+//   il serait bloqué. La page ne peut envoyer des données qu'à notre propre site.
+// - Permissions-Policy : pas de caméra, micro, position... (le site n'en a pas besoin)
+
+// Code aléatoire de la page, à mettre sur un <script> écrit dans la page : <script nonce="...">
+function csp_nonce()
+{
+    static $nonce = null;
+    if ($nonce === null) {
+        $nonce = base64_encode(random_bytes(16));
+    }
+    return $nonce;
+}
+
 if (!headers_sent()) {
+    header_remove('X-Powered-By'); // ne pas annoncer la version de PHP aux curieux
     header('X-Frame-Options: DENY');
     header('X-Content-Type-Options: nosniff');
     header('Referrer-Policy: same-origin');
+    header("Content-Security-Policy: default-src 'self'; script-src 'self' 'nonce-" . csp_nonce() . "'; "
+         . "style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; "
+         . "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+    header('Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()');
+    header('Cross-Origin-Opener-Policy: same-origin');
+    header('Cross-Origin-Resource-Policy: same-origin');
     // en HTTPS : le navigateur refusera ensuite de revenir en HTTP (pendant 6 mois)
     if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
         header('Strict-Transport-Security: max-age=15552000');
@@ -49,6 +72,10 @@ if (!empty($_SERVER['PATH_INFO']) && substr($_SERVER['SCRIPT_NAME'] ?? '', -4) =
 // ---------- Session ----------
 // Le cookie de session n'est pas lisible en JavaScript (httponly)
 if (session_status() === PHP_SESSION_NONE) {
+    // strict_mode : un identifiant de session inventé (ou volé puis effacé) est refusé ;
+    // only_cookies : jamais d'identifiant de session dans l'adresse de la page
+    ini_set('session.use_strict_mode', '1');
+    ini_set('session.use_only_cookies', '1');
     session_set_cookie_params([
         'lifetime' => 0,
         'path' => '/',

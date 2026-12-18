@@ -118,7 +118,7 @@ $discret = pref('fin_discret') === '1';
       <button class="icon-btn" id="privacyBtn" title="Masquer les montants" aria-label="Masquer les montants">👁️</button>
       <button class="icon-btn" id="settingsBtn" title="Réglages" aria-label="Réglages">⚙️</button>
       <button class="icon-btn" id="themeBtn" title="Changer de thème" aria-label="Changer de thème">☀️</button>
-      <button class="icon-btn" id="accountBtn" title="Mon compte (<?= e($user['username']) ?>)" aria-label="Mon compte" onclick="location.href='compte.php'">👤</button>
+      <a class="icon-btn" id="accountBtn" href="compte.php" title="Mon compte (<?= e($user['username']) ?>)" aria-label="Mon compte">👤</a>
       <?= tools_button() ?>
     </div>
   </header>
@@ -396,7 +396,7 @@ $discret = pref('fin_discret') === '1';
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <!-- Données de l'utilisateur, lues dans MySQL par PHP -->
-  <script>window.FINANCITY = <?= $json ?>;</script>
+  <script nonce="<?= csp_nonce() ?>">window.FINANCITY = <?= $json ?>;</script>
   <!-- JavaScript du tableau de bord (fait main, sans librairie), dans cet ordre -->
   <script defer src="assets/js/donnees.js?v=<?= FIN_VERSION ?>"></script>
   <script defer src="assets/js/graphiques.js?v=<?= FIN_VERSION ?>"></script>

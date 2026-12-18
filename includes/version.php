@@ -20,11 +20,20 @@ if (get_included_files()[0] === __FILE__) {
     exit;
 }
 
-const FIN_VERSION = '1.2.0';
+const FIN_VERSION = '1.3.0';
 
 function fin_versions()
 {
     return [
+        ['1.3.0', '2026-12-18', 'Plus sûr', [
+            'Politique de sécurité du contenu (CSP) : le navigateur refuse tout JavaScript qui ne vient pas du site, même si quelqu\'un réussissait à en glisser un dans une page.',
+            'Changer son mot de passe (ou le réinitialiser) déconnecte tous ses autres appareils.',
+            'Inscription : 5 comptes par heure maximum depuis une même connexion, et un piège invisible pour les robots.',
+            'Mot de passe oublié : 10 demandes par heure maximum depuis une même connexion, en plus de la limite par compte.',
+            'Mots de passe re-chiffrés automatiquement à la connexion si PHP propose un chiffrement plus solide.',
+            'Sessions plus strictes (identifiant inventé refusé, jamais dans l\'adresse), version de PHP cachée, caméra / micro / position bloqués, isolation des fenêtres (COOP / CORP).',
+            'api.php : 5 000 éléments maximum par envoi.',
+        ]],
         ['1.2.0', '2026-12-18', 'Plus rapide', [
             'Tableau de bord jusqu\'à 10 fois plus rapide sur une année chargée (300 ms -> 30 ms pour 3 000 opérations), 2 fois plus rapide sur un jour ou un mois.',
             'Les calculs (totaux, courbe, reste à vivre, simulateur) sont gardés en mémoire au lieu d\'être refaits 15 fois à chaque affichage.',

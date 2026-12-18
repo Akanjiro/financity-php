@@ -58,6 +58,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             db_exec('UPDATE users SET username = ?, email = ?, role = ? WHERE id = ?', 'sssi', [$username, $email, $role, $id]);
             if ($password !== '') {
                 db_exec('UPDATE users SET password_hash = ? WHERE id = ?', 'si', [password_hash($password, PASSWORD_DEFAULT), $id]);
+                // ses autres sessions sont déconnectées (v1.3.0) ; si c'est le sien, on reste connecté ici
+                if ($id === (int) $me['id']) {
+                    login_user($id);
+                }
             }
             flash("Utilisateur « $username » modifié.");
             redirect('utilisateurs.php');
