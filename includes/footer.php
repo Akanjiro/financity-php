@@ -13,5 +13,6 @@
   <script defer src="<?= $root ?>assets/js/outils.js?v=<?= FIN_VERSION ?>"></script>
   <!-- bulle de verre (même fichier que le tableau de bord) -->
   <script defer src="<?= $root ?>assets/js/loupe.js?v=<?= FIN_VERSION ?>"></script>
+  <script defer src="<?= $root ?>assets/js/pwa.js?v=<?= FIN_VERSION ?>"></script>
 </body>
 </html>

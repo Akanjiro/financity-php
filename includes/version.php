@@ -20,11 +20,17 @@ if (get_included_files()[0] === __FILE__) {
     exit;
 }
 
-const FIN_VERSION = '1.3.0';
+const FIN_VERSION = '1.4.0';
 
 function fin_versions()
 {
     return [
+        ['1.4.0', '2026-12-18', 'Installable comme une appli', [
+            'Financity s\'installe sur l\'écran d\'accueil du téléphone (Safari : Partager → Sur l\'écran d\'accueil ; Chrome : Installer l\'appli), avec sa propre icône, en plein écran.',
+            'Le CSS, le JavaScript et les icônes restent sur l\'appareil : les pages s\'ouvrent plus vite. Tes données, elles, viennent toujours du serveur.',
+            'Après une mise à jour, le tableau de bord annonce la nouvelle version une fois, avec un lien vers cette page.',
+            'Numéro de version en bas de chaque page et dans Administration ; page « Nouveautés » dans le dossier Outils.',
+        ]],
         ['1.3.0', '2026-12-18', 'Plus sûr', [
             'Politique de sécurité du contenu (CSP) : le navigateur refuse tout JavaScript qui ne vient pas du site, même si quelqu\'un réussissait à en glisser un dans une page.',
             'Changer son mot de passe (ou le réinitialiser) déconnecte tous ses autres appareils.',

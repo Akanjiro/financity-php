@@ -229,3 +229,12 @@ document.querySelectorAll("#viewSwitch button").forEach((b) => b.classList.toggl
 movePill($("#viewSwitch"));
 applyPrivacy(document.body.classList.contains("privacy"));
 render();
+
+// --- Nouvelle version du site (v1.4.0) : un petit message, une seule fois par version
+try {
+  const seen = localStorage.getItem("fin_version");
+  if (seen !== window.FINANCITY.version) {
+    if (seen) setTimeout(() => toast(`✨ Financity ${window.FINANCITY.version} : du nouveau`, () => { location.href = "nouveautes.php"; }, "Voir", 7000), 1200);
+    localStorage.setItem("fin_version", window.FINANCITY.version);
+  }
+} catch (e) { /* navigation privée : pas de mémoire locale, pas grave */ }

@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "Financity — budget étudiant",
+  "short_name": "Financity",
+  "description": "Gestion de budget pour étudiants : bourse, job, loyer, abonnements.",
+  "lang": "fr",
+  "start_url": "index.php",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1c1c2e",
+  "theme_color": "#1c1c2e",
+  "icons": [
+    { "src": "assets/img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "assets/img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
