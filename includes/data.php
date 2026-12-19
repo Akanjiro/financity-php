@@ -82,6 +82,9 @@ function get_user_data($user_id)
     // réglages : stockés en texte JSON (pour garder nombres et vrai / faux)
     $settings = [];
     foreach (db_all('SELECT name, value FROM settings WHERE user_id = ?', 'i', [$user_id]) as $s) {
+        if ($s['name'][0] === '_') {
+            continue; // réglages internes (ex. « _plongeon ») : jamais envoyés à la page ni dans l'export
+        }
         $settings[$s['name']] = json_decode($s['value']);
     }
 
