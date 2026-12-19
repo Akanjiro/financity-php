@@ -20,6 +20,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'maint
     redirect('index.php');
 }
 
+// ---------- Accès Plongeon (assistant Mac de l'admin) : créer ou révoquer la clé ----------
+// On ne garde que l'empreinte de la clé : elle s'affiche une seule fois, ici.
+$nouvelle_cle = null;
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'plongeon') {
+    csrf_check();
+    $admin_id = (int) current_user()['id'];
+    db_exec("DELETE FROM settings WHERE user_id = ? AND name = '_plongeon'", 'i', [$admin_id]);
+    if (($_POST['etat'] ?? '') === 'creer') {
+        $nouvelle_cle = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+        db_exec("INSERT INTO settings (user_id, name, value) VALUES (?, '_plongeon', ?)", 'is', [$admin_id, hash('sha256', $nouvelle_cle)]);
+    } else {
+        flash('Clé Plongeon révoquée : Plongeon ne peut plus lire ton budget.');
+        redirect('index.php');
+    }
+}
+$cle_plongeon = (bool) db_one("SELECT 1 AS ok FROM settings WHERE user_id = ? AND name = '_plongeon'", 'i', [(int) current_user()['id']]);
+
 $stats = [
     ['👤', 'Utilisateurs', db_one('SELECT COUNT(*) AS n FROM users')['n'], 'utilisateurs.php'],
     ['🗂️', 'Catégories', db_one('SELECT COUNT(*) AS n FROM categories')['n'], 'categories.php'],
@@ -62,6 +79,26 @@ require __DIR__ . '/../includes/header.php';
       <input type="hidden" name="etat" value="on">
       <button class="btn danger">Passer en maintenance</button>
     <?php endif; ?>
+  </form>
+</section>
+
+<section class="card glass gap-below">
+  <div class="card-head">
+    <h2>🐦 Accès Plongeon</h2>
+    <span class="chip status <?= $cle_plongeon ? 'ok' : 'warn' ?>"><?= $cle_plongeon ? 'Clé active' : 'Aucune clé' ?></span>
+  </div>
+  <?php if ($nouvelle_cle): ?>
+    <p class="gap-below">Copie cette clé maintenant, puis dis à Plongeon « connecte Financity » et colle-la dans la fenêtre qui s'ouvre.
+      Elle ne sera plus jamais affichée.</p>
+    <p class="gap-below"><code style="user-select: all; word-break: break-all"><?= e($nouvelle_cle) ?></code></p>
+  <?php else: ?>
+    <p class="muted gap-below">Ton assistant Mac lit ton budget et peut ajouter une opération. La clé ne sert qu'à ton compte administrateur.</p>
+  <?php endif; ?>
+  <form method="post">
+    <?= csrf_field() ?>
+    <input type="hidden" name="action" value="plongeon">
+    <button class="btn primary" name="etat" value="creer"><?= $cle_plongeon ? 'Remplacer la clé' : 'Créer une clé' ?></button>
+    <?php if ($cle_plongeon): ?><button class="btn danger" name="etat" value="revoquer">Révoquer</button><?php endif; ?>
   </form>
 </section>
 
