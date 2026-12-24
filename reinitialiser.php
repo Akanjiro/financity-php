@@ -22,7 +22,7 @@ $errors = [];
 if ($reset && $_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     $password = $_POST['password'] ?? '';
-    if ($msg = check_new_password($password, $_POST['confirm'] ?? '')) {
+    if ($msg = check_new_password($password, $_POST['confirm'] ?? '', [$reset['username'], $reset['email']])) {
         $errors[] = $msg;
     } else {
         db_exec('UPDATE users SET password_hash = ? WHERE id = ?', 'si', [password_hash($password, PASSWORD_DEFAULT), $reset['user_id']]);

@@ -15,7 +15,6 @@ $action = $_POST['action'] ?? '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
-    $row = db_one('SELECT password_hash FROM users WHERE id = ?', 'i', [$user['id']]);
 
     // ---------- Modifier le profil (pseudo, email) ----------
     if ($action === 'profil') {
@@ -25,6 +24,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!$errors['profil'] && db_one('SELECT id FROM users WHERE (username = ? OR email = ?) AND id <> ?', 'ssi', [$username, $email, $user['id']])) {
             $errors['profil'][] = "Ce nom d'utilisateur ou cet email est déjà utilisé.";
         }
+        // changer d'email = pouvoir recevoir le lien « mot de passe oublié » : il faut prouver que c'est bien toi
+        $new_email = strcasecmp($email, $user['email']) !== 0;
+        if (!$errors['profil'] && $new_email && ($msg = check_current_password($user, $_POST['password'] ?? ''))) {
+            $errors['profil'][] = $msg === 'Mot de passe actuel incorrect.' ? 'Pour changer d\'email, tape ton mot de passe actuel.' : $msg;
+        }
         if (!$errors['profil']) {
             if (!db_try('UPDATE users SET username = ?, email = ? WHERE id = ?', 'ssi', [$username, $email, $user['id']])) {
                 $errors['profil'][] = "Ce nom d'utilisateur ou cet email est déjà utilisé.";
@@ -32,6 +36,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 // le cookie "se souvenir de mon email" suit le nouvel email
                 if (pref('fin_email') !== '' && pref('fin_email') === $user['email']) {
                     set_pref('fin_email', $email);
+                }
+                if ($new_email) {
+                    db_exec('DELETE FROM password_resets WHERE user_id = ?', 'i', [$user['id']]); // liens envoyés à l'ancienne adresse annulés
+                    mail_email_changed($user, $email); // prévient l'ancienne adresse
                 }
                 flash('Profil enregistré.');
                 redirect('compte.php');
@@ -42,9 +50,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // ---------- Changer le mot de passe ----------
     if ($action === 'mdp') {
         $new = $_POST['new_password'] ?? '';
-        if (!password_verify($_POST['password'] ?? '', $row['password_hash'])) {
-            $errors['mdp'][] = 'Mot de passe actuel incorrect.';
-        } elseif ($msg = check_new_password($new, $_POST['confirm'] ?? '')) {
+        if ($msg = check_current_password($user, $_POST['password'] ?? '')) {
+            $errors['mdp'][] = $msg;
+        } elseif ($msg = check_new_password($new, $_POST['confirm'] ?? '', [$user['username'], $user['email']])) {
             $errors['mdp'][] = $msg;
         } else {
             db_exec('UPDATE users SET password_hash = ? WHERE id = ?', 'si', [password_hash($new, PASSWORD_DEFAULT), $user['id']]);
@@ -58,8 +66,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // ---------- Supprimer le compte ----------
     if ($action === 'suppression') {
-        if (!password_verify($_POST['password'] ?? '', $row['password_hash'])) {
-            $errors['suppression'][] = 'Mot de passe incorrect : le compte n\'a pas été supprimé.';
+        if ($msg = check_current_password($user, $_POST['password'] ?? '')) {
+            $errors['suppression'][] = $msg . ' Le compte n\'a pas été supprimé.';
         } elseif ($user['role'] === 'admin' && db_one("SELECT COUNT(*) AS n FROM users WHERE role = 'admin'")['n'] <= 1) {
             $errors['suppression'][] = 'Tu es le dernier administrateur : nomme un autre admin avant de supprimer ton compte.';
         } else {
@@ -103,6 +111,9 @@ require __DIR__ . '/includes/header.php';
       </label>
       <label>Email
         <input type="email" name="email" value="<?= e($form['email']) ?>" required maxlength="190" autocomplete="email">
+      </label>
+      <label>Mot de passe actuel (seulement si tu changes d'email)
+        <input type="password" name="password" autocomplete="current-password">
       </label>
       <button class="btn primary">Enregistrer le profil</button>
     </form>

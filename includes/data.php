@@ -153,6 +153,19 @@ function clean_goal($g)
 
 /* ---------- Écriture : un INSERT, UPDATE ou DELETE par élément ---------- */
 
+// Plafond par compte : personne ne peut remplir la base (20 000 opérations = 10 par jour pendant 5 ans)
+const MAX_OPERATIONS = 20000;
+const MAX_OBJECTIFS = 200;
+
+const ACCOUNT_FULL_TEXT = 'Ton compte est plein (20 000 opérations ou 200 objectifs maximum) : rien n\'a été ajouté.';
+
+// À appeler après les ajouts, avant le commit : si c'est trop, on annule tout
+function account_full($user_id)
+{
+    $row = db_one('SELECT (SELECT COUNT(*) FROM transactions WHERE user_id = ?) AS t, (SELECT COUNT(*) FROM goals WHERE user_id = ?) AS g', 'ii', [$user_id, $user_id]);
+    return (int) $row['t'] > MAX_OPERATIONS || (int) $row['g'] > MAX_OBJECTIFS;
+}
+
 // Ajoute l'opération, ou la modifie si elle existe déjà (même identifiant).
 // v1.2.0 : une seule requête (INSERT ... ON DUPLICATE KEY UPDATE, grâce à la clé unique user_id + uid)
 // au lieu de SELECT puis INSERT ou UPDATE ; LAST_INSERT_ID(id) renvoie le numéro dans les deux cas.

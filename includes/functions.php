@@ -180,6 +180,7 @@ function set_pref($name, $value)
         'path' => '/',
         'httponly' => $name === 'fin_email',
         'samesite' => 'Lax',
+        'secure' => !empty($_SERVER['HTTPS']),
     ]);
     $_COOKIE[$name] = $value;
 }
@@ -236,10 +237,26 @@ function check_email($email)
     return filter_var($email, FILTER_VALIDATE_EMAIL) && strlen($email) <= 190 ? '' : 'Adresse email invalide.';
 }
 
-function check_new_password($password, $confirm)
+// $names : pseudo et email du compte, à ne pas utiliser comme mot de passe
+function check_new_password($password, $confirm, $names = [])
 {
     if (strlen($password) < 8) {
         return 'Mot de passe : 8 caractères minimum.';
+    }
+    // les premiers essayés par les pirates (minuscules, sans les chiffres ni symboles de la fin)
+    $low = mb_strtolower($password);
+    $base = preg_replace('/[^a-z]+$/', '', $low);
+    $common = ['password', 'passw', 'motdepasse', 'azerty', 'azertyuiop', 'qwerty', 'qwertyuiop', 'financity', 'bonjour',
+               'soleil', 'doudou', 'loulou', 'chouchou', 'marseille', 'iloveyou', 'jetaime', 'admin', 'administrateur', 'guyane', 'cayenne'];
+    if (in_array($base, $common, true) || preg_match('/^(.)\1+$/u', $low) || strpos('01234567890123456789', $low) !== false
+        || strpos('98765432109876543210', $low) !== false) {
+        return 'Ce mot de passe est trop facile à deviner. Essaie plutôt 3 ou 4 mots au hasard.';
+    }
+    foreach ($names as $name) {
+        $name = mb_strtolower((string) $name);
+        if ($name !== '' && ($low === $name || $base === $name || $base === strtok($name, '@'))) {
+            return 'Ton mot de passe ne doit pas être ton nom d\'utilisateur ou ton email.';
+        }
     }
     if ($password !== $confirm) {
         return 'Les deux mots de passe ne sont pas identiques.';

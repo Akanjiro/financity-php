@@ -31,7 +31,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         throttle_blocked('inscription', 5, 60) ? 'Trop de comptes créés depuis cette connexion. Réessaie dans une heure.' : '',
         check_username($form['username']),
         check_email($form['email']),
-        check_new_password($password, $confirm),
+        check_new_password($password, $confirm, [$form['username'], $form['email']]),
         empty($_POST['rgpd']) ? 'Tu dois accepter la politique de confidentialité pour créer un compte.' : '',
     ]));
     if (!$errors && db_one('SELECT id FROM users WHERE username = ? OR email = ?', 'ss', [$form['username'], $form['email']])) {

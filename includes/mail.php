@@ -151,6 +151,18 @@ function mail_password_changed($user)
     return send_mail($user['email'], 'Ton mot de passe Financity a été modifié', $body);
 }
 
+// Envoyé à l'ANCIENNE adresse : si le compte a été volé, son propriétaire le sait
+function mail_email_changed($user, $new_email)
+{
+    // la nouvelle adresse est à moitié cachée : m***@exemple.fr
+    $hidden = mb_substr($new_email, 0, 1) . '***' . strrchr($new_email, '@');
+    $body = "Bonjour {$user['username']},\n\n"
+          . "L'email de ton compte Financity vient d'être remplacé par $hidden.\n"
+          . "Si ce n'était pas toi, réponds vite à ce mail.\n\n"
+          . "L'équipe Financity";
+    return send_mail($user['email'], 'L\'email de ton compte Financity a changé', $body);
+}
+
 function mail_goodbye($user)
 {
     $body = "Bonjour {$user['username']},\n\n"

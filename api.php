@@ -108,5 +108,11 @@ if (isset($data['settings']) && is_array($data['settings'])) {
     save_settings($uid, $data['settings']);
 }
 
+// compte plein : on annule tout l'envoi
+if (($done['ajouts'] || $done['modifications']) && account_full($uid)) {
+    mysqli_rollback(db());
+    reply(400, ['erreur' => ACCOUNT_FULL_TEXT]);
+}
+
 mysqli_commit(db());
 reply(200, ['ok' => true] + $done);
