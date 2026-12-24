@@ -274,6 +274,11 @@ function backup_restore($user_id, $parsed)
     if ($parsed['settings']) {
         save_settings($user_id, $parsed['settings']);
     }
+    if (account_full($user_id)) {
+        mysqli_rollback(db());
+        flash(ACCOUNT_FULL_TEXT, 'error');
+        return 0;
+    }
     mysqli_commit(db());
     return $count;
 }

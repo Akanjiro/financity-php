@@ -74,8 +74,12 @@ function logout_user()
 }
 
 // ---------- Limite d'essais de connexion (contre les attaques par force brute) ----------
-// 5 échecs pour un même email, ou 20 depuis une même adresse IP, en 15 minutes = blocage 15 minutes.
+// En 15 minutes : 5 échecs pour un même email depuis une même adresse IP, 20 depuis une même adresse IP
+// (tous emails confondus), ou 40 pour un même email depuis partout = blocage 15 minutes.
+// Avant, 5 échecs suffisaient à bloquer un email partout : n'importe qui pouvait empêcher
+// quelqu'un de se connecter en tapant 5 mauvais mots de passe à sa place.
 const LOGIN_MAX_EMAIL = 5;
+const LOGIN_MAX_EMAIL_PARTOUT = 40;
 const LOGIN_MAX_IP = 20;
 const LOGIN_WINDOW_MIN = 15;
 
@@ -98,11 +102,14 @@ function login_blocked($email)
     }
     $row = db_one("SELECT
             SUM(email = ?) AS by_email,
+            SUM(email = ? AND ip = ?) AS by_both,
             SUM(ip = ? AND email NOT LIKE '~%') AS by_ip
         FROM login_attempts
         WHERE attempted_at > NOW() - INTERVAL " . LOGIN_WINDOW_MIN . " MINUTE AND (email = ? OR ip = ?)",
-        'ssss', [$email, client_ip(), $email, client_ip()]);
-    return (int) $row['by_email'] >= LOGIN_MAX_EMAIL || (int) $row['by_ip'] >= LOGIN_MAX_IP;
+        'ssssss', [$email, $email, client_ip(), client_ip(), $email, client_ip()]);
+    return (int) $row['by_both'] >= LOGIN_MAX_EMAIL
+        || (int) $row['by_email'] >= LOGIN_MAX_EMAIL_PARTOUT
+        || (int) $row['by_ip'] >= LOGIN_MAX_IP;
 }
 
 function login_failed($email)
@@ -142,6 +149,26 @@ function login_succeeded($email)
         return;
     }
     db_exec('DELETE FROM login_attempts WHERE email = ?', 's', [$email]);
+}
+
+// Redemande le mot de passe avant une action sensible (changer d'email ou de mot de passe, supprimer le compte).
+// 10 erreurs par heure maximum, comptées par compte : une session laissée ouverte sur un PC partagé
+// ne permet pas de deviner le mot de passe. Renvoie '' si c'est bon, sinon le message d'erreur.
+function check_current_password($user, $password)
+{
+    $action = '~verif-' . (int) $user['id'];
+    if (login_limit_ready()) {
+        $row = db_one('SELECT COUNT(*) AS n FROM login_attempts WHERE email = ? AND attempted_at > NOW() - INTERVAL 1 HOUR', 's', [$action]);
+        if ((int) $row['n'] >= 10) {
+            return 'Trop d\'essais ratés. Réessaie dans une heure.';
+        }
+    }
+    $row = db_one('SELECT password_hash FROM users WHERE id = ?', 'i', [$user['id']]);
+    if ($row && is_string($password) && password_verify($password, $row['password_hash'])) {
+        return '';
+    }
+    throttle_hit(substr($action, 1));
+    return 'Mot de passe actuel incorrect.';
 }
 
 // À mettre en haut des pages réservées aux membres

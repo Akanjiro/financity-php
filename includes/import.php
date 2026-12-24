@@ -914,6 +914,11 @@ function imp_save($user_id, $ops, $with_duplicates)
                            VALUES (?, ?, ?, ?, ?, ?, ?)', 'isisdsi',
             [$user_id, $op['uid'], $op['category_id'], $op['label'], $op['amount'], $op['date'], $op['recurring']]);
     }
+    if (account_full($user_id)) {
+        mysqli_rollback(db());
+        flash(ACCOUNT_FULL_TEXT, 'error');
+        return 0;
+    }
     mysqli_commit(db());
     return $added;
 }
